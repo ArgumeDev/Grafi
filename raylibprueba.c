@@ -6,8 +6,53 @@
 #include <stdlib.h>
 #include <math.h>
 #include <time.h>
+#include <string.h>
 
-#define NUM_ENEMIGOS 10
+typedef struct
+{
+    Model modelo;
+    Vector3 posicion;
+    Vector3 ejeRotacion;
+    float rotacion;
+    Vector3 escala;
+    bool activo;
+
+    BoundingBox caja;
+    char* nombre;
+} Objeto;
+
+typedef struct ListaObjetos
+{
+    Objeto obj;
+    struct ListaObjetos *sig;
+} ListaObjetos;
+
+void append(Objeto obj, ListaObjetos **head)
+{
+    ListaObjetos *nuevo = malloc(sizeof(ListaObjetos));
+    if (nuevo == NULL) {
+        return;
+    }
+    nuevo->obj = obj;
+    nuevo->sig = NULL;
+
+    // Si la lista está vacía
+    if (*head == NULL) {
+        *head = nuevo;
+        return;
+    }
+    // Buscar el último nodo
+    ListaObjetos *actual = *head;
+
+    while (actual->sig != NULL) {
+        actual = actual->sig;
+    }
+
+    actual->sig = nuevo;
+}
+
+int NumBalas = 0;
+Objeto Balas[8];
 
 //funcion para transformar la caja de colision de un modelo a como esta dibujado despues de aplicar transformaciones de posicion, rotacion y escala
 BoundingBox TransformarBoundingBox(BoundingBox caja,Vector3 posicion,Vector3 ejeRotacion,float angulo,Vector3 escala) {
@@ -69,33 +114,251 @@ BoundingBox TransformarBoundingBox(BoundingBox caja,Vector3 posicion,Vector3 eje
     return nuevaCaja;
 }
 
-/*void seleccionarobj(Model *modelo, Vector3 *posicion, Vector3 *ejeRotacion, float *rotacion, Vector3 *escala) {
-
-}*/
-
-int main(void)
+void DibujarModelos(
+    ListaObjetos *lista,
+    Objeto seleccionado,
+    Shader spotlight,
+    int locSeleccion
+)
 {
-    
-    InitWindow(1280, 720, "buckshot roulete");
-    SetTargetFPS(60);
+    while (lista != NULL)
+    {
+        Objeto objeto = lista->obj;
 
-    srand((unsigned int)time(NULL));
+        float colorSeleccion[4] = {1.0f, 0.85f, 0.0f, 0.0f};
+        if (seleccionado.activo && strcmp(objeto.nombre, seleccionado.nombre) == 0) colorSeleccion[3] = 0.35f;
+
+        SetShaderValue(
+            spotlight,
+            locSeleccion,
+            colorSeleccion,
+            SHADER_UNIFORM_VEC4
+        );
+
+        DrawModelEx(
+            objeto.modelo,
+            objeto.posicion,
+            objeto.ejeRotacion,
+            objeto.rotacion,
+            objeto.escala,
+            WHITE
+        );
+
+        lista = lista->sig;
+    }
+}
+
+void InstanciarBala() {
+    NumBalas = rand() % 6+1; // Generar un número aleatorio entre 1 y 8
+    int tipoBala = rand() % 2; // 0 para bala roja, 1 para bala azul
+    if (tipoBala == 0) {
+            Balas[0].modelo = LoadModel("balaRoja.glb");
+            Balas[0].posicion = (Vector3){ 0.3*0, 3.1f, 0.5f };
+            Balas[0].ejeRotacion = (Vector3){ 0, 1, 0 };
+            Balas[0].rotacion = 0.0f;
+            Balas[0].nombre="bala roja";
+            Balas[0].escala = (Vector3){ 1.0f, 1.0f, 1.0f };
+            Balas[0].caja = TransformarBoundingBox(
+                GetModelBoundingBox(Balas[0].modelo),
+                Balas[0].posicion,
+                Balas[0].ejeRotacion,
+                Balas[0].rotacion,
+                Balas[0].escala
+            );
+            Balas[1].modelo = LoadModel("balaAzul.glb");
+            Balas[1].posicion = (Vector3){  0.3*1, 3.1f, 0.5f };
+            Balas[1].ejeRotacion = (Vector3){ 0, 1, 0 };
+            Balas[1].rotacion = 0.0f;
+            Balas[1].nombre="bala azul";
+            Balas[1].escala = (Vector3){ 1.0f, 1.0f, 1.0f };
+            Balas[1].caja = TransformarBoundingBox(
+                GetModelBoundingBox(Balas[1].modelo),
+                Balas[1].posicion,
+                Balas[1].ejeRotacion,
+                Balas[1].rotacion,
+                Balas[1].escala
+            );
+        } else {
+           Balas[0].modelo = LoadModel("balaAzul.glb");
+            Balas[0].posicion = (Vector3){ 0.3*0, 3.1f, 0.5f };
+            Balas[0].ejeRotacion = (Vector3){ 0, 1, 0 };
+            Balas[0].rotacion = 0.0f;
+            Balas[0].nombre="bala azul";
+            Balas[0].escala = (Vector3){ 1.0f, 1.0f, 1.0f };
+            Balas[0].caja = TransformarBoundingBox(
+                GetModelBoundingBox(Balas[0].modelo),
+                Balas[0].posicion,
+                Balas[0].ejeRotacion,
+                Balas[0].rotacion,
+                Balas[0].escala
+            );
+            Balas[1].modelo = LoadModel("balaRoja.glb");
+            Balas[1].posicion = (Vector3){  0.3*1, 3.1f, 0.5f };
+            Balas[1].ejeRotacion = (Vector3){ 0, 1, 0 };
+            Balas[1].rotacion = 0.0f;
+            Balas[1].nombre="bala roja";
+            Balas[1].escala = (Vector3){ 1.0f, 1.0f, 1.0f };
+            Balas[1].caja = TransformarBoundingBox(
+                GetModelBoundingBox(Balas[1].modelo),
+                Balas[1].posicion,
+                Balas[1].ejeRotacion,
+                Balas[1].rotacion,
+                Balas[1].escala
+            );  
+        }
+    for (int i = 2; i < NumBalas; i++) {
+        tipoBala = rand() % 2; // 0 para bala roja, 1 para bala azul
+        if (tipoBala == 0) {
+            Balas[i].modelo = LoadModel("balaRoja.glb");
+            Balas[i].posicion = (Vector3){ 0.3*i, 3.1f, 0.5f };
+            Balas[i].ejeRotacion = (Vector3){ 0, 1, 0 };
+            Balas[i].rotacion = 0.0f;
+            Balas[i].nombre="bala roja";
+            Balas[i].escala = (Vector3){ 1.0f, 1.0f, 1.0f };
+            Balas[i].caja = TransformarBoundingBox(
+                GetModelBoundingBox(Balas[i].modelo),
+                Balas[i].posicion,
+                Balas[i].ejeRotacion,
+                Balas[i].rotacion,
+                Balas[i].escala
+            );
+        } else {
+            // Instanciar bala azul
+            Balas[i].modelo = LoadModel("balaAzul.glb");
+            Balas[i].posicion = (Vector3){  0.3*i, 3.1f, 0.5f };
+            Balas[i].ejeRotacion = (Vector3){ 0, 1, 0 };
+            Balas[i].rotacion = 0.0f;
+            Balas[i].escala = (Vector3){ 1.0f, 1.0f, 1.0f };
+            Balas[i].nombre="bala azul";
+            Balas[i].caja = TransformarBoundingBox(
+                GetModelBoundingBox(Balas[i].modelo),
+                Balas[i].posicion,
+                Balas[i].ejeRotacion,
+                Balas[i].rotacion,
+                Balas[i].escala
+            );
+        }
+    }
+}
+
+Objeto DetectarColision(Camera3D *camara,ListaObjetos *ListaObj) {
+    Ray rayo = {
+                .position = camara->position,
+                .direction = Vector3Normalize(
+                    Vector3Subtract(camara->target, camara->position)
+                )
+            };
+    ListaObjetos *actu =ListaObj;
+    float distancia=INFINITY;
+    Objeto obj = { 0 };
+    while (actu!=NULL)
+    {
+        BoundingBox caja=actu->obj.caja;
+        RayCollision colision = GetRayCollisionBox(rayo,caja);
+        if (colision.hit && colision.distance < distancia)
+        {
+            distancia = colision.distance;
+            obj = actu->obj;
+        }
+        actu = actu->sig;
+    
+    }
+    
+    return obj; // Retorna el objeto con el que colisionó
+    
+}
+
+void inicializarObjetos(ListaObjetos** lista) {  
     //Modelos
     Model escopeta = LoadModel("escopeta.glb");
-    Model balaR = LoadModel("balaRoja.glb");
     Model mesa = LoadModel("mesa.glb");
-    Model balaA = LoadModel("balaAzul.glb");
-
-    //posiciones de los modelos
-    Vector3 posicionArma = { 0.0f, 4.1f, 0.0f };
-    Vector3 ejeArma = {1, 0, 0};
-    float rotacionArma = -90.0f;
-    Vector3 escalaArma = {1, 1, 1};
+    Model lupa = LoadModel("lupa.glb");
+    Objeto objEscopeta;
+    objEscopeta.modelo = escopeta;
+    objEscopeta.posicion = (Vector3){ 0.0f, 4.1f, 0.0f };
+    objEscopeta.ejeRotacion = (Vector3){ 1, 0, 0 };
+    objEscopeta.rotacion = -90.0f;
+    objEscopeta.activo = true;
+    objEscopeta.nombre="escopeta";
+    objEscopeta.escala = (Vector3){ 1, 1, 1 };
+    objEscopeta.caja = TransformarBoundingBox(
+        GetModelBoundingBox(escopeta),
+        objEscopeta.posicion,
+        objEscopeta.ejeRotacion,
+        objEscopeta.rotacion,
+        objEscopeta.escala
+    );
+    append(objEscopeta,lista);
     
-    Vector3 posicionbalaA = { 0.0f, 3.0f, 0.0f };
-    Vector3 posicionbalaR = { 0.0f, 4.0f, 0.0f };
-    Vector3 posicionMesa = { 0.0f, 0.0f, 0.0f };
+    Objeto objMesa;
+    objMesa.modelo = mesa;
+    objMesa.posicion = (Vector3){ 0.0f, 0.0f, 0.0f };
+    objMesa.ejeRotacion = (Vector3){ 0, 1, 0 },
+    objMesa.rotacion = 0.0f,
+    objMesa.activo = false;
+    objMesa.nombre="mesa";
+    objMesa.escala = (Vector3){ 1.0f, 1.0f, 1.0f },
+    objMesa.caja = TransformarBoundingBox(
+        GetModelBoundingBox(mesa),
+        objMesa.posicion,
+        objMesa.ejeRotacion,
+        objMesa.rotacion,
+        objMesa.escala
+    );
+    append(objMesa,lista);
+    Objeto objlupa;
+    objlupa.modelo = lupa;
+    objlupa.nombre="lupa";
+    objlupa.posicion = (Vector3){ 2.0f, 4.1f, 2.0f };
+    objlupa.ejeRotacion = (Vector3){ 0, 1, 0 },
+    objlupa.rotacion = 0.0f,
+    objlupa.activo = true;
+    objlupa.escala = (Vector3){ 0.5f, 0.5f, 0.5f },
+    
+    objlupa.caja = TransformarBoundingBox(
+        GetModelBoundingBox(lupa),
+        objlupa.posicion,
+        objlupa.ejeRotacion,
+        objlupa.rotacion,
+        objlupa.escala
+    );
+    append(objlupa,lista);
+    return;
+}
 
+void AplicarShader(ListaObjetos* lista, Shader spotlight)
+{
+    while (lista != NULL)
+    {
+        for (int i = 0; i < lista->obj.modelo.materialCount; i++)
+        {
+            lista->obj.modelo.materials[i].shader = spotlight;
+        }
+        lista = lista->sig;
+    }
+}
+
+void limpiarModelos(ListaObjetos **lista)
+{
+    while (*lista != NULL)
+    {
+        ListaObjetos *aux = *lista;
+        UnloadModel(aux->obj.modelo);
+        *lista = aux->sig;
+        free(aux);
+    }
+}
+int main(void)
+{
+    InitWindow(1280, 720, "buckshot roulete");
+    SetTargetFPS(60);
+    ListaObjetos *lista = NULL;
+    inicializarObjetos(&lista);
+    srand((unsigned int)time(NULL));
+    
+
+    Vector3 posicionMesa = { 0.0f, 0.0f, 0.0f };
+    InstanciarBala();
     ////camara
 
     Vector3 objetivo = { 0.0f, 0.0f, 0.0f };
@@ -132,7 +395,11 @@ int main(void)
 
     int locLightPower = GetShaderLocation(spotlight, "lightPower");
     float lightPower=1.0f;//potencia de la luz, pa luiego modificarlo
-
+    int locLightPos = GetShaderLocation(spotlight, "lightPos");
+    int locLightDir = GetShaderLocation(spotlight, "lightDir");
+    int locInner = GetShaderLocation(spotlight, "innerCutoff");
+    int locOuter = GetShaderLocation(spotlight, "outerCutoff");
+    int locSeleccion = GetShaderLocation(spotlight, "colSeleccion");
     while (!WindowShouldClose())
     {
         float delta = GetFrameTime();
@@ -196,8 +463,7 @@ int main(void)
         //direccion de la camara inicial
         if (fp)
         {
-            // PRIMERA PERSONA
-
+            // PRIMERA PER
             float radYawFPS = yawFPS * DEG2RAD;
             float radPitchFPS = pitchFPS * DEG2RAD;
 
@@ -228,26 +494,6 @@ int main(void)
                 direccionFPS
             );
 
-            Ray rayo = {
-                .position = camara.position,
-                .direction = Vector3Normalize(
-                    Vector3Subtract(camara.target, camara.position)
-                )
-            };
-
-            BoundingBox caja = TransformarBoundingBox(
-                                    GetModelBoundingBox(escopeta),
-                                    posicionArma,
-                                    ejeArma,
-                                    rotacionArma,
-                                    escalaArma
-                                );//aplicar transformaciones a la caja de colision de la escopeta para que coincida con su posicion y rotacion en el mundo
-            //solo para proobar la logica de colision, no la dejare en la version final
-            RayCollision colision = GetRayCollisionBox(rayo, caja);
-
-            if (colision.hit) {
-                printf("Estas mirando la escopeta\n");
-            }
         }
         else
         {
@@ -318,143 +564,120 @@ int main(void)
         BeginDrawing();
             ClearBackground(BLACK);
 
-            BeginMode3D(camara);
+BeginMode3D(camara);
+
+// Actualizar potencia de luz
+if (IsKeyDown(KEY_UP))
+    lightPower += 2.0f * delta;
+
+if (IsKeyDown(KEY_DOWN))
+    lightPower -= 2.0f * delta;
+
+if (lightPower < 0.0f)
+    lightPower = 0.0f;
+
+// Propiedades de iluminación
+Vector3 lightPos = { 0.0f, 6.5f, 0.0f };
+Vector3 lightDir = { 0.0f, -1.0f, 0.0f };
+
+float innerCutoff = cosf(40.5f * DEG2RAD);
+float outerCutoff = cosf(50.5f * DEG2RAD);
+
+// Enviar datos al shader
+SetShaderValue(spotlight, locLightPower, &lightPower, SHADER_UNIFORM_FLOAT);
+SetShaderValue(spotlight, locLightPos, &lightPos, SHADER_UNIFORM_VEC3);
+SetShaderValue(spotlight, locLightDir, &lightDir, SHADER_UNIFORM_VEC3);
+SetShaderValue(spotlight, locInner, &innerCutoff, SHADER_UNIFORM_FLOAT);
+SetShaderValue(spotlight, locOuter, &outerCutoff, SHADER_UNIFORM_FLOAT);
+
+// Asignar shader a los modelos
+AplicarShader(lista, spotlight);
+
+for (int i = 0; i < NumBalas; i++)
+{
+    for (int j = 0; j < Balas[i].modelo.materialCount; j++)
+    {
+        Balas[i].modelo.materials[j].shader = spotlight;
+    }
+}
+
+// Detectar objeto seleccionado
+Objeto seleccionado = DetectarColision(&camara, lista);
+if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+{
+    if (seleccionado.activo && seleccionado.nombre=="lupa")
+    {
+        printf("Has seleccionado: %s\n", seleccionado.nombre);
+        printf("la bala es%s ",Balas[0].nombre);
+    }
+}
+
+DibujarModelos(lista, seleccionado, spotlight, locSeleccion);
+
+
+float sinSeleccion[4] = {1.0f, 0.85f, 0.0f, 0.0f};
+
+SetShaderValue(
+    spotlight,
+    locSeleccion,
+    sinSeleccion,
+    SHADER_UNIFORM_VEC4
+);
+// Dibujar balas
+for (int i = 0; i < NumBalas; i++)
+{
+    DrawBoundingBox(Balas[i].caja, RED);
+
+    DrawModelEx(
+        Balas[i].modelo,
+        Balas[i].posicion,
+        Balas[i].ejeRotacion,
+        Balas[i].rotacion,
+        Balas[i].escala,
+        WHITE
+    );
+}
+
+DrawSphere(lightPos, 0.15f, YELLOW);
+
+EndMode3D();
             
-                BoundingBox caja = TransformarBoundingBox(
-                                    GetModelBoundingBox(escopeta),
-                                    posicionArma,
-                                    ejeArma,
-                                    rotacionArma,
-                                    escalaArma
-                                );
-                
-                DrawBoundingBox(caja, GREEN);
+if (seleccionado.activo)
+{
+    DrawText(
+        TextFormat("Objeto: %s", seleccionado.nombre),
+        20, 50,
+        25,
+        YELLOW
+    );
+}
+if (fp)//mira
+    {
+        int centroX = GetScreenWidth() / 2;
+        int centroY = GetScreenHeight() / 2;
 
-                // escopeta
-                DrawModelEx(
-                    escopeta,
-                    posicionArma,
-                    ejeArma,
-                    rotacionArma,
-                    escalaArma,
-                    WHITE
-                );
-                // bala roja
-                DrawModelEx(
-                    balaR,
-                    posicionbalaR,
-                    (Vector3){ 0, 1, 0 },
-                    0.0f,
-                    (Vector3){ 0.25f, 0.25f, 0.25f },
-                    WHITE
-                );
+        // Circulo exterior
+        DrawCircleLines(centroX, centroY, 3, WHITE);
 
-                // bala azul
-                DrawModelEx(
-                    balaA,
-                    posicionbalaA,
-                    (Vector3){ 0, 1, 0 },
-                    0.0f,
-                    (Vector3){ 0.25f, 0.25f, 0.25f },
-                    WHITE
-                );
+        // Punto central
+        //DrawCircle(centroX, centroY, 2, RED);
+    }
 
-                // mesa
-                DrawModelEx(
-                    mesa,
-                    posicionMesa,
-                    (Vector3){ 0, 1, 0 },
-                    0.0f,
-                    (Vector3){ 1.0f, 1.0f, 1.0f },
-                    WHITE
-                );
+DrawFPS(10, 10);
 
-                if (IsKeyDown(KEY_UP))
-                {
-                    lightPower += 2.0f * delta;
-                }
-
-                if (IsKeyDown(KEY_DOWN))
-                {
-                    printf("lightPower: %f\n", lightPower);
-                    lightPower -= 2.0f * delta;
-                }
-
-                if (lightPower < 0.0f)
-                {
-                    lightPower = 0.0f;
-                }
-
-                SetShaderValue(
-                    spotlight,
-                    locLightPower,
-                    &lightPower,
-                    SHADER_UNIFORM_FLOAT
-                );
-
-                // Ubicaciones de las variables
-                int locLightPos = GetShaderLocation(spotlight, "lightPos");
-                int locLightDir = GetShaderLocation(spotlight, "lightDir");
-                int locInner = GetShaderLocation(spotlight, "innerCutoff");
-                int locOuter = GetShaderLocation(spotlight, "outerCutoff");
-
-                // Propiedades de la luz
-                Vector3 lightPos = { 0.0f, 6.5f, 0.0f };// Posicio de la luz
-                Vector3 lightDir = { 0.0f, -1.0f, 0.0f };//pa donde
-
-                float innerCutoff = cosf(40.5f * DEG2RAD);//angulo de apertura
-                float outerCutoff = cosf(50.5f * DEG2RAD);//angulo de apertura
-
-                // Enviar información al shader
-                SetShaderValue(spotlight, locLightPos, &lightPos, SHADER_UNIFORM_VEC3);
-                SetShaderValue(spotlight, locLightDir, &lightDir, SHADER_UNIFORM_VEC3);
-
-                SetShaderValue(spotlight, locInner, &innerCutoff, SHADER_UNIFORM_FLOAT);
-                SetShaderValue(spotlight, locOuter, &outerCutoff, SHADER_UNIFORM_FLOAT);
-               
-                // Escopeta
-                for (int i = 0; i < escopeta.materialCount; i++)
-                {
-                    escopeta.materials[i].shader = spotlight;
-                }
-                for (int i = 0; i < mesa.materialCount; i++)
-                {
-                    mesa.materials[i].shader = spotlight;
-                }
-                for (int i = 0; i < balaR.materialCount; i++)
-                {
-                    balaR.materials[i].shader = spotlight;
-                }
-                for (int i = 0; i < balaA.materialCount; i++)
-                {
-                    balaA.materials[i].shader = spotlight;
-                }//asignar shader a todos los modelos
-
-               DrawSphere(lightPos, 0.15f, YELLOW);//luz
-
-            EndMode3D();
-            
-            if (fp)//mira
-                {
-                    int centroX = GetScreenWidth() / 2;
-                    int centroY = GetScreenHeight() / 2;
-
-                    // Circulo exterior
-                    DrawCircleLines(centroX, centroY, 3, WHITE);
-
-                    // Punto central
-                    //DrawCircle(centroX, centroY, 2, RED);
-                }
-            
-            DrawFPS(10, 10);
-
-        EndDrawing();
+EndDrawing();
 
                 
         
     }
+    for (int i = 0; i < NumBalas; i++)
+    {
+        UnloadModel(Balas[i].modelo);
+    }
+
+    limpiarModelos(&lista);
     
-    UnloadModel(escopeta);
+    UnloadShader(spotlight);
     CloseWindow();
 
     return 0;
