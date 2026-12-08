@@ -50,9 +50,9 @@ void main()
                     * fragColor;
 
     // Luz ambiental + spotlight
-    vec3 ambient = vec3(0.3);
+    vec3 ambient = vec3(0.5);
     vec3 lighting = ambient +
-                    vec3(1.0) * diffuse * intensity * attenuation;
+                    lightPower * diffuse * intensity * attenuation;
 
     finalColor = vec4(objectColor.rgb * lighting, objectColor.a);
 }
