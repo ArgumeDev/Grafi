@@ -9,7 +9,7 @@
 #include "rlgl.h"
 
 #define TOTAL_PUNTOS 76
-
+#define TOTAL_BALAS 8
 float velocidadAnimacion = 30.0f;
 
 const float carita[TOTAL_PUNTOS][4] = {
@@ -272,6 +272,8 @@ Punto ojoderrep[6];
 int total_boca = 8;
 int total_ojoder = 6;
 
+Model modeloCara = {0};
+
 void InicializarGrafo(void)
 {
     for (int i = 0; i < TOTAL_PUNTOS; i++)
@@ -451,6 +453,76 @@ void CaraEnojada(){
 	boca[7]->x;//75
 	boca[7]->y-=.02;//75
 }
+
+Model CrearModeloCara(void)
+{
+    int totalTriangulos = sizeof(triangulos) / sizeof(triangulos[0]);
+
+    Mesh mesh = {0};
+
+    // Cada triángulo aporta 3 vértices
+    mesh.vertexCount = totalTriangulos * 3;
+    mesh.triangleCount = totalTriangulos;
+
+    // Reservar memoria para los vértices y normales
+    mesh.vertices = MemAlloc(mesh.vertexCount * 3 * sizeof(float));
+    mesh.normals = MemAlloc(mesh.vertexCount * 3 * sizeof(float));
+
+    if (mesh.vertices == NULL || mesh.normals == NULL)
+    {
+        TraceLog(LOG_ERROR, "No se pudo reservar memoria para el Mesh");
+        return (Model){0};
+    }
+
+    int indice = 0;
+
+    for (int i = 0; i < totalTriangulos; i++)
+    {
+        int v0 = triangulos[i][0];
+        int v1 = triangulos[i][1];
+        int v2 = triangulos[i][2];
+
+        Vector3 a = {grafo[v0].x, grafo[v0].y, grafo[v0].z};
+        Vector3 b = {grafo[v1].x, grafo[v1].y, grafo[v1].z};
+        Vector3 c = {grafo[v2].x, grafo[v2].y, grafo[v2].z};
+
+        // Calcular normal del triángulo
+        Vector3 normal = Vector3Normalize(
+            Vector3CrossProduct(
+                Vector3Subtract(b, a),
+                Vector3Subtract(c, a)
+            )
+        );
+
+        Vector3 vertices[3] = {a, b, c};
+
+        for (int j = 0; j < 3; j++)
+        {
+            mesh.vertices[indice * 3 + 0] = vertices[j].x;
+            mesh.vertices[indice * 3 + 1] = vertices[j].y;
+            mesh.vertices[indice * 3 + 2] = vertices[j].z;
+
+            mesh.normals[indice * 3 + 0] = normal.x;
+            mesh.normals[indice * 3 + 1] = normal.y;
+            mesh.normals[indice * 3 + 2] = normal.z;
+
+            indice++;
+        }
+    }
+
+    // Enviar el Mesh a la GPU
+    UploadMesh(&mesh, false);
+
+    // Convertir Mesh en Model
+    Model modelo = LoadModelFromMesh(mesh);
+
+    // Color base
+    modelo.materials[0].maps[MATERIAL_MAP_DIFFUSE].color =
+        (Color){240, 240, 240, 255};
+
+    return modelo;
+}
+
 typedef struct
 {
     Model modelo;
@@ -488,6 +560,7 @@ typedef struct
     bool presionado;
 } Boton;
 
+
 Objeto seleccionado={0};
 Objeto sele={0};
 Objeto *ObjActual=NULL;
@@ -497,6 +570,89 @@ typedef struct ListaObjetos
     struct ListaObjetos *sig;
 } ListaObjetos;
 
+typedef struct NodoBala
+{
+    Objeto bala;
+    struct NodoBala *sig;
+} Bala;
+
+typedef struct PilaBalas
+{
+    Bala *head;
+    int cantidad;
+} PilaBalas;
+
+void InicializarPila(PilaBalas *pila)
+{
+    pila->head = NULL;
+    pila->cantidad = 0;
+}
+
+int push(PilaBalas *pila, Objeto bala)
+{
+    Bala *nuevo = malloc(sizeof(Bala));
+
+    if (nuevo == NULL)
+        return 0;
+
+    nuevo->bala = bala;
+    nuevo->sig = pila->head;
+
+    pila->head = nuevo;
+    pila->cantidad++;
+
+    return 1;
+}
+
+Bala* pop(PilaBalas *pila)
+{
+    if (pila->head == NULL)
+        return NULL;
+
+    Bala *aux = pila->head;
+
+    pila->head = aux->sig;
+    pila->cantidad--;
+    aux->sig = NULL;
+
+    return aux;
+}
+
+Bala* ObtenerBala(PilaBalas *pila, int posicion)
+{
+    if (pila->head == NULL || posicion < 0 || posicion >= pila->cantidad)
+        return NULL;
+
+    Bala *actual = pila->head;
+
+    for (int i = 0; i < posicion; i++)
+    {
+        actual = actual->sig;
+    }
+
+    return actual;
+}
+
+bool PilaVacia(PilaBalas *pila)
+{
+    return pila->head == NULL;
+}
+
+int CantidadBalas(PilaBalas *pila)
+{
+    return pila->cantidad;
+}
+
+void LiberarPila(PilaBalas *pila)
+{
+    Bala *actual;
+
+    while ((actual = pop(pila)) != NULL)
+    {
+        UnloadModel(actual->bala.modelo);
+        free(actual);
+    }
+}
 void append(Objeto obj, ListaObjetos **head)
 {
     ListaObjetos *nuevo = malloc(sizeof(ListaObjetos));
@@ -520,9 +676,6 @@ void append(Objeto obj, ListaObjetos **head)
 
     actual->sig = nuevo;
 }
-
-int NumBalas = 0;
-Objeto Balas[8];
 
 //funcion para transformar la caja de colision de un modelo a como esta dibujado despues de aplicar transformaciones de posicion, rotacion y escala
 BoundingBox TransformarBoundingBox(BoundingBox caja,Vector3 posicion,Vector3 ejeRotacion,float angulo,Vector3 escala) {
@@ -584,6 +737,7 @@ BoundingBox TransformarBoundingBox(BoundingBox caja,Vector3 posicion,Vector3 eje
     return nuevaCaja;
 }
 float tiempoanimacion = 0.0f;
+
 //animacion escopeta
 bool escopetaEnMano = false;
 bool agarrandoEscopeta = false;
@@ -602,6 +756,8 @@ Vector3 posicionActual={-0.4f, 5.2f, 3.8f};
 
 // Posición de la escopeta cuando se apunta hacia uno mismo
 Vector3 posicionApuntarPropio = {0.3f, 3.8f, 3.8f};
+Vector3 posicionApuntarCara = {0.0f, 5.2f, 3.3f};
+
 // Posición y rotación de la escopeta en la mesa
 Vector3 posicionInicialEscopeta = {0.0f, 4.1f, 0.0f};
 float rotacionInicialEscopeta = -90.0f;
@@ -617,6 +773,7 @@ float SmoothStep(float t)
 void DibujarModelos(ListaObjetos *lista,Objeto seleccionado,Shader spotlight,int locSeleccion
 )
 {
+    float colorSeleccion[4];
     while (lista != NULL)
     {   
         Objeto objeto = lista->obj;
@@ -625,8 +782,15 @@ void DibujarModelos(ListaObjetos *lista,Objeto seleccionado,Shader spotlight,int
             lista = lista->sig;
             continue;
         }
+        // Color de selección inicialmente desactivado
         float colorSeleccion[4] = {1.0f, 0.85f, 0.0f, 0.0f};
-        if (seleccionado.activo && strcmp(objeto.nombre, seleccionado.nombre) == 0) colorSeleccion[3] = 0.35f;
+
+        // Activar iluminación únicamente para el objeto seleccionado
+        if (seleccionado.activo &&
+            strcmp(objeto.nombre, seleccionado.nombre) == 0)
+        {
+            colorSeleccion[3] = 0.35f;
+        }
 
         SetShaderValue(
             spotlight,
@@ -702,12 +866,11 @@ float rot_z = 0.0f;
 
 float scale = 1.0f;
 
+
 void DibujarCara(void)
 {
-    int totalTriangulos = sizeof(triangulos) / sizeof(triangulos[0]);
     rlPushMatrix();
 
-        // Transformaciones del rostro
         rlTranslatef(0.0f, 5.5f, 0.0f);
 
         rlRotatef(rot_x, 1.0f, 0.0f, 0.0f);
@@ -716,143 +879,113 @@ void DibujarCara(void)
 
         rlScalef(scale, scale, scale);
 
-        rlBegin(RL_TRIANGLES);
-
-            rlColor4ub(240, 240, 240, 255);
-
-            for (int i = 0; i < totalTriangulos; i++)
-            {
-                int v0 = triangulos[i][0];
-                int v1 = triangulos[i][1];
-                int v2 = triangulos[i][2];
-
-                Vector3 a = {
-                    grafo[v0].x,
-                    grafo[v0].y,
-                    grafo[v0].z
-                };
-
-                Vector3 b = {
-                    grafo[v1].x,
-                    grafo[v1].y,
-                    grafo[v1].z
-                };
-
-                Vector3 c = {
-                    grafo[v2].x,
-                    grafo[v2].y,
-                    grafo[v2].z
-                };
-
-                Vector3 normal = Vector3Normalize(
-                    Vector3CrossProduct(
-                        Vector3Subtract(b, a),
-                        Vector3Subtract(c, a)
-                    )
-                );
-
-                rlNormal3f(normal.x, normal.y, normal.z);
-
-                rlVertex3f(a.x, a.y, a.z);
-                rlVertex3f(b.x, b.y, b.z);
-                rlVertex3f(c.x, c.y, c.z);
-            }
-
-        rlEnd();
+        DrawModel(
+            modeloCara,
+            (Vector3){0, 0, 0},
+            1.0f,
+            WHITE
+        );
 
     rlPopMatrix();
 }
 
-//void dibujarBotones (void)
-void InstanciarBala() {
-    NumBalas = rand() % 6+1; // Generar un número aleatorio entre 1 y 8
+//void dibujarBotones (
+void InstanciarBala(PilaBalas *pila) {
+    int NumBalas = 1 + rand() % TOTAL_BALAS;; // Generar un número aleatorio entre 1 y 8
     int tipoBala = rand() % 2; // 0 para bala roja, 1 para bala azul
     if (tipoBala == 0) {
-            Balas[0].modelo = LoadModel("balaRoja.glb");
-            Balas[0].posicion = (Vector3){ 0.3*0, 3.1f, 0.5f };
-            Balas[0].ejeRotacion = (Vector3){ 0, 1, 0 };
-            Balas[0].rotacion = 0.0f;
-            Balas[0].nombre="bala roja";
-            Balas[0].escala = (Vector3){ 1.0f, 1.0f, 1.0f };
-            Balas[0].caja = TransformarBoundingBox(
-                GetModelBoundingBox(Balas[0].modelo),
-                Balas[0].posicion,
-                Balas[0].ejeRotacion,
-                Balas[0].rotacion,
-                Balas[0].escala
+            Objeto Balaobj;
+            Balaobj.modelo = LoadModel("balaRoja.glb");
+            Balaobj.posicion = (Vector3){ 0.3*0, 3.1f, 0.5f };
+            Balaobj.ejeRotacion = (Vector3){ 0, 1, 0 };
+            Balaobj.rotacion = 0.0f;
+            Balaobj.nombre="bala roja";
+            Balaobj.escala = (Vector3){ 1.0f, 1.0f, 1.0f };
+            Balaobj.caja = TransformarBoundingBox(GetModelBoundingBox(Balaobj.modelo), Balaobj.posicion,Balaobj.ejeRotacion,Balaobj.rotacion,Balaobj.escala);
+            push(pila,Balaobj);
+            Objeto Balaobj1;
+            Balaobj1.modelo = LoadModel("balaAzul.glb");
+            Balaobj1.posicion = (Vector3){  0.3*1, 3.1f, 0.5f };
+            Balaobj1.ejeRotacion = (Vector3){ 0, 1, 0 };
+            Balaobj1.rotacion = 0.0f;
+            Balaobj1.nombre="bala azul";
+            Balaobj1.escala = (Vector3){ 1.0f, 1.0f, 1.0f };
+            Balaobj1.caja = TransformarBoundingBox(
+                GetModelBoundingBox(Balaobj1.modelo),
+                Balaobj1.posicion,
+                Balaobj1.ejeRotacion,
+                Balaobj1.rotacion,
+                Balaobj1.escala
             );
-            Balas[1].modelo = LoadModel("balaAzul.glb");
-            Balas[1].posicion = (Vector3){  0.3*1, 3.1f, 0.5f };
-            Balas[1].ejeRotacion = (Vector3){ 0, 1, 0 };
-            Balas[1].rotacion = 0.0f;
-            Balas[1].nombre="bala azul";
-            Balas[1].escala = (Vector3){ 1.0f, 1.0f, 1.0f };
-            Balas[1].caja = TransformarBoundingBox(
-                GetModelBoundingBox(Balas[1].modelo),
-                Balas[1].posicion,
-                Balas[1].ejeRotacion,
-                Balas[1].rotacion,
-                Balas[1].escala
-            );
+            push(pila,Balaobj1);
         } else {
-           Balas[0].modelo = LoadModel("balaAzul.glb");
-            Balas[0].posicion = (Vector3){ 0.3*0, 3.1f, 0.5f };
-            Balas[0].ejeRotacion = (Vector3){ 0, 1, 0 };
-            Balas[0].rotacion = 0.0f;
-            Balas[0].nombre="bala azul";
-            Balas[0].escala = (Vector3){ 1.0f, 1.0f, 1.0f };
-            Balas[0].caja = TransformarBoundingBox(
-                GetModelBoundingBox(Balas[0].modelo),
-                Balas[0].posicion,
-                Balas[0].ejeRotacion,
-                Balas[0].rotacion,
-                Balas[0].escala
+            Objeto Balaobj;
+            Balaobj.modelo = LoadModel("balaAzul.glb");
+            Balaobj.posicion = (Vector3){ 0.3*0, 3.1f, 0.5f };
+            Balaobj.ejeRotacion = (Vector3){ 0, 1, 0 };
+            Balaobj.rotacion = 0.0f;
+            Balaobj.nombre="bala azul";
+            Balaobj.escala = (Vector3){ 1.0f, 1.0f, 1.0f };
+            Balaobj.caja = TransformarBoundingBox(
+                GetModelBoundingBox(Balaobj.modelo),
+                Balaobj.posicion,
+                Balaobj.ejeRotacion,
+                Balaobj.rotacion,
+                Balaobj.escala
             );
-            Balas[1].modelo = LoadModel("balaRoja.glb");
-            Balas[1].posicion = (Vector3){  0.3*1, 3.1f, 0.5f };
-            Balas[1].ejeRotacion = (Vector3){ 0, 1, 0 };
-            Balas[1].rotacion = 0.0f;
-            Balas[1].nombre="bala roja";
-            Balas[1].escala = (Vector3){ 1.0f, 1.0f, 1.0f };
-            Balas[1].caja = TransformarBoundingBox(
-                GetModelBoundingBox(Balas[1].modelo),
-                Balas[1].posicion,
-                Balas[1].ejeRotacion,
-                Balas[1].rotacion,
-                Balas[1].escala
+            push(pila,Balaobj);
+            Objeto Balaobj1;
+            Balaobj1.modelo = LoadModel("balaRoja.glb");
+            Balaobj1.posicion = (Vector3){  0.3*1, 3.1f, 0.5f };
+            Balaobj1.ejeRotacion = (Vector3){ 0, 1, 0 };
+            Balaobj1.rotacion = 0.0f;
+            Balaobj1.nombre="bala roja";
+            Balaobj1.escala = (Vector3){ 1.0f, 1.0f, 1.0f };
+            Balaobj1.caja = TransformarBoundingBox(
+                GetModelBoundingBox(Balaobj1.modelo),
+                Balaobj1.posicion,
+                Balaobj1.ejeRotacion,
+                Balaobj1.rotacion,
+                Balaobj1.escala
             );  
+            push(pila,Balaobj1);
+
         }
     for (int i = 2; i < NumBalas; i++) {
         tipoBala = rand() % 2; // 0 para bala roja, 1 para bala azul
         if (tipoBala == 0) {
-            Balas[i].modelo = LoadModel("balaRoja.glb");
-            Balas[i].posicion = (Vector3){ 0.3*i, 3.1f, 0.5f };
-            Balas[i].ejeRotacion = (Vector3){ 0, 1, 0 };
-            Balas[i].rotacion = 0.0f;
-            Balas[i].nombre="bala roja";
-            Balas[i].escala = (Vector3){ 1.0f, 1.0f, 1.0f };
-            Balas[i].caja = TransformarBoundingBox(
-                GetModelBoundingBox(Balas[i].modelo),
-                Balas[i].posicion,
-                Balas[i].ejeRotacion,
-                Balas[i].rotacion,
-                Balas[i].escala
+            Objeto Balaobj;
+            Balaobj.modelo = LoadModel("balaRoja.glb");
+            Balaobj.posicion = (Vector3){ 0.3*i, 3.1f, 0.5f };
+            Balaobj.ejeRotacion = (Vector3){ 0, 1, 0 };
+            Balaobj.rotacion = 0.0f;
+            Balaobj.nombre="bala roja";
+            Balaobj.escala = (Vector3){ 1.0f, 1.0f, 1.0f };
+            Balaobj.caja = TransformarBoundingBox(
+                GetModelBoundingBox(Balaobj.modelo),
+                Balaobj.posicion,
+                Balaobj.ejeRotacion,
+                Balaobj.rotacion,
+                Balaobj.escala
             );
+            push(pila,Balaobj);
         } else {
             // Instanciar bala azul
-            Balas[i].modelo = LoadModel("balaAzul.glb");
-            Balas[i].posicion = (Vector3){  0.3*i, 3.1f, 0.5f };
-            Balas[i].ejeRotacion = (Vector3){ 0, 1, 0 };
-            Balas[i].rotacion = 0.0f;
-            Balas[i].escala = (Vector3){ 1.0f, 1.0f, 1.0f };
-            Balas[i].nombre="bala azul";
-            Balas[i].caja = TransformarBoundingBox(
-                GetModelBoundingBox(Balas[i].modelo),
-                Balas[i].posicion,
-                Balas[i].ejeRotacion,
-                Balas[i].rotacion,
-                Balas[i].escala
+            Objeto Balaobj;
+            Balaobj.modelo = LoadModel("balaAzul.glb");
+            Balaobj.posicion = (Vector3){  0.3*i, 3.1f, 0.5f };
+            Balaobj.ejeRotacion = (Vector3){ 0, 1, 0 };
+            Balaobj.rotacion = 0.0f;
+            Balaobj.escala = (Vector3){ 1.0f, 1.0f, 1.0f };
+            Balaobj.nombre="bala azul";
+            Balaobj.caja = TransformarBoundingBox(
+                GetModelBoundingBox(Balaobj.modelo),
+                Balaobj.posicion,
+                Balaobj.ejeRotacion,
+                Balaobj.rotacion,
+                Balaobj.escala
             );
+            push(pila,Balaobj);
         }
     }
 }
@@ -968,8 +1101,17 @@ void inicializarObjetos(ListaObjetos** lista) {
     objboton.pieza=pbotonbase;
 
     append(objboton,lista);
+    BoundingBox cajacara;
+    cajacara.max= (Vector3){ 1.0f, 6.5f,  1.0f};
+    cajacara.min= (Vector3){-1.0f, 4.5f, -1.0f};
 
     Objeto cara;
+    cara.nombre="cara";
+    modeloCara = CrearModeloCara();
+    cara.caja=cajacara;
+    cara.activo=true;
+    cara.modelo=modeloCara;
+    append(cara,lista);
     return;
 }
 
@@ -1063,10 +1205,6 @@ int main(void)
 {
     float timer = 0.0f;
 
-    BoundingBox cajacara;
-    cajacara.max= (Vector3){ 1.0f, 6.5f,  1.0f};
-    cajacara.min= (Vector3){-1.0f, 4.5f, -1.0f};
-    
     InitAudioDevice();
     Sound disparo = LoadSound("disparo.wav");
     InitWindow(1280, 720, "buckshot roulete");
@@ -1075,12 +1213,14 @@ int main(void)
     ConstruirConexiones();
     InicializarSegmentos();
     CaraSeria();
+
     ListaObjetos *lista = NULL;
     inicializarObjetos(&lista);
     srand((unsigned int)time(NULL));
     
-
-    InstanciarBala();
+    PilaBalas pila;
+    InicializarPila(&pila);
+    InstanciarBala(&pila);
 
     Vector3 objetivo = { 0.0f, 0.0f, 0.0f };
     Camera3D camara = { 0 };
@@ -1093,7 +1233,6 @@ int main(void)
     
 
     // Variables para controlar la rotación de la cámara en primera persona
-    
     // CONTROL DEL MOUSE
     DisableCursor();
 
@@ -1128,7 +1267,7 @@ int main(void)
 
     BeginMode3D(camara);
     DibujarCara();   
-    DrawBoundingBox(cajacara, GREEN); 
+
     // Actualizar potencia de luz
     if (IsKeyDown(KEY_UP))
         lightPower += 2.0f * delta;
@@ -1156,28 +1295,48 @@ int main(void)
     // Asignar shader a los modelos
     AplicarShader(lista, spotlight);
 
-    for (int i = 0; i < NumBalas; i++)
-    {
-        for (int j = 0; j < Balas[i].modelo.materialCount; j++)
-        {
-            Balas[i].modelo.materials[j].shader = spotlight;
-        }
-    }
+    int i = 0;
 
+    while (i < pila.cantidad)
+    {
+        Bala *bala = ObtenerBala(&pila, i);
+
+        if (bala != NULL)
+        {
+            for (int j = 0; j < bala->bala.modelo.materialCount; j++)
+            {
+                 bala->bala.modelo.materials[j].shader = spotlight;
+            }
+        }
+
+        i++;
+    }
     // Detectar objeto seleccionado
     
     sele= DetectarColision(&camara, lista);
-    if (!ObjActual) seleccionado=sele;
-
+    if (!ObjActual)
+    {
+        seleccionado = sele;
+    }
+    else
+    {
+        // Con un objeto en la mano, solo permitimos iluminar el botón
+        if (sele.activo &&
+            strcmp(sele.nombre, "botondisparo") == 0)
+        {
+            seleccionado = sele;
+        }
+        else
+        {
+            seleccionado = (Objeto){0};
+        }
+    }
+    
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
     {
         if (ObjActual == NULL)
         {
-            if (seleccionado.activo &&
-                seleccionado.nombre != NULL &&
-                strcmp(seleccionado.nombre, "escopeta") == 0 &&
-                !animando &&
-                !escopetaEnMano)
+            if (seleccionado.activo && seleccionado.nombre != NULL && strcmp(seleccionado.nombre, "escopeta") == 0 && !animando && !escopetaEnMano)
             {
                 ObjActual = malloc(sizeof(Objeto));
 
@@ -1193,17 +1352,25 @@ int main(void)
             }
         }
 
-        if (sele.activo &&
-            sele.nombre != NULL &&
-            strcmp(sele.nombre, "botondisparo") == 0 &&
-            escopetaEnMano &&
-            !agarrandoEscopeta)
+        if (sele.activo && sele.nombre != NULL && strcmp(sele.nombre, "botondisparo") == 0 && escopetaEnMano && !agarrandoEscopeta)
         {
             apuntandopropio = true;
             animando = true;
             tiempoanimacion = 0.0f;
         }
+        if (sele.activo && sele.nombre != NULL && strcmp(sele.nombre, "cara") == 0 && escopetaEnMano && !agarrandoEscopeta)
+        {
+            agarrandoEscopeta = false;
+            apuntandocara = true;
+            animando = true;
+            tiempoanimacion = 0.0f;
+        }
     }
+printf("Agarrando: %d | Cara: %d | Propio: %d\n",
+    agarrandoEscopeta,
+    apuntandocara,
+    apuntandopropio
+);
 
 // ANIMACIÓN DE RECOGER ESCOPETA
 if (agarrandoEscopeta)
@@ -1217,7 +1384,7 @@ if (agarrandoEscopeta)
 
     t = SmoothStep(t);
 
-    seleccionado.rotacion = Lerp(0.0f, 90.0f, t);
+    ObjActual->rotacion = Lerp(0.0f, 90.0f, t);
 
     posicionActual = Vector3Lerp(
         posicionInicialEscopeta,
@@ -1232,6 +1399,36 @@ if (agarrandoEscopeta)
         agarrandoEscopeta = false;
         seleccionado.rotacion = 90.0f;
     }
+}
+
+else if (apuntandocara)
+{
+    escopetaEnMano=false;
+    tiempoanimacion += delta;
+
+    float t = tiempoanimacion / duracionApuntarcara;
+
+    if (t > 1.0f)
+        t = 1.0f;
+
+    t = SmoothStep(t);
+
+    posicionActual = Vector3Lerp(
+        posicionNormalEscopeta,
+        posicionApuntarCara,
+        t
+    );
+
+    ObjActual->rotacion = Lerp(90.0f, 90.0f, t);
+
+    if (tiempoanimacion >= duracionApuntarcara)
+    {
+        animando=false;
+        tiempoanimacion = duracionApuntarcara;
+        apuntandocara = false;
+    }
+
+
 }
 
 // ANIMACIÓN DE APUNTARSE A SÍ MISMO
@@ -1253,7 +1450,7 @@ else if (apuntandopropio)
         t
     );
 
-    seleccionado.rotacion = Lerp(
+    ObjActual->rotacion = Lerp(
         90.0f,
         190.0f,
         t
@@ -1275,10 +1472,10 @@ DibujarModelos(lista, seleccionado, spotlight, locSeleccion);
 if (escopetaEnMano)
 {   
     DrawModelEx(
-        seleccionado.modelo,
+        ObjActual->modelo,
         posicionActual, 
         (Vector3){0, 1, 0},
-        seleccionado.rotacion,
+       ObjActual->rotacion,
         escalaEscopetaMano,
         WHITE
     );
@@ -1287,10 +1484,21 @@ if (escopetaEnMano)
 if (apuntandopropio)
 {
     DrawModelEx(
-        seleccionado.modelo,
+        ObjActual->modelo,
         posicionActual,
         (Vector3){1, 1, 0},
-        seleccionado.rotacion,
+       ObjActual->rotacion,
+        escalaEscopetaMano,
+        WHITE
+    );
+}
+if (apuntandocara)
+{
+    DrawModelEx(
+        ObjActual->modelo,
+        posicionActual,
+        (Vector3){0, 1, 0},
+        ObjActual->rotacion,
         escalaEscopetaMano,
         WHITE
     );
@@ -1301,20 +1509,40 @@ if (DisparoEscena)
 {
     timer += GetFrameTime();
     DrawModelEx(
-        seleccionado.modelo,
+        ObjActual->modelo,
         posicionActual,
         (Vector3){1, 1, 0},
-        seleccionado.rotacion,
+        ObjActual->rotacion,
         escalaEscopetaMano,
         WHITE
     );
     if (timer >= 1.0f)
     {
-        PlaySound(disparo);
-        DisparoEscena=false;
-        timer = 0.0f;
+        Bala *bala = pop(&pila);
+
+        if (bala != NULL)
+        {
+            if (strcmp(bala->bala.nombre, "bala roja") == 0)
+            {
+                PlaySound(disparo);
+            }
+            else
+            {
+                printf("tas bn");
+            }
+
+            UnloadModel(bala->bala.modelo);
+            free(bala);
+
+            
+            timer = 0.0f;
+        }
+        DisparoEscena = false;
+        ObjActual=NULL;
     }
+    
 }
+
 
     float sinSeleccion[4] = {1.0f, 0.85f, 0.0f, 0.0f};
 
@@ -1325,18 +1553,26 @@ if (DisparoEscena)
         SHADER_UNIFORM_VEC4
     );
     // Dibujar balas
-    for (int i = 0; i < NumBalas; i++)
+    i=0;
+    while (i < pila.cantidad)
     {
-        DrawBoundingBox(Balas[i].caja, RED);
+        Bala *bala = ObtenerBala(&pila, i);
 
-        DrawModelEx(
-            Balas[i].modelo,
-            Balas[i].posicion,
-            Balas[i].ejeRotacion,
-            Balas[i].rotacion,
-            Balas[i].escala,
-            WHITE
-        );
+        if (bala != NULL)
+        {
+            DrawBoundingBox(bala->bala.caja, RED);
+
+            DrawModelEx(
+                bala->bala.modelo,
+                bala->bala.posicion,
+                bala->bala.ejeRotacion,
+                bala->bala.rotacion,
+                bala->bala.escala,
+                WHITE
+            );
+        }
+
+        i++;
     }
 
     DrawSphere(lightPos, 0.15f, YELLOW);
@@ -1345,8 +1581,6 @@ if (DisparoEscena)
     if (ActualizarBoton(&botonDisparar))
     {
         printf("BOTON PRESIONADO\n");
-
-        // Aquí ejecutas la acción del botón
     }            
     if (seleccionado.activo)
     {
@@ -1374,9 +1608,18 @@ if (DisparoEscena)
                 
         
     
-    for (int i = 0; i < NumBalas; i++)
+    int i = 0;
+
+    while (i < pila.cantidad)
     {
-        UnloadModel(Balas[i].modelo);
+        Bala *bala = ObtenerBala(&pila, i);
+
+        if (bala != NULL)
+        {
+            UnloadModel(bala->bala.modelo);
+        }
+
+        i++;
     }
 
     limpiarModelos(&lista);
