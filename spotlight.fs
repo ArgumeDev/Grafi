@@ -53,7 +53,7 @@ void main()
                      * fragColor;
 
     // Iluminación
-    vec3 ambient = vec3(0.5);
+    vec3 ambient = vec3(0.1);
 
     vec3 lighting = ambient +
                     lightPower * diffuse * intensity * attenuation;
