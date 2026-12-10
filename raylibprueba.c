@@ -8,10 +8,11 @@
 #include <string.h>
 #include "rlgl.h"
 
-#define TOTAL_PUNTOS 76
+#define TOTAL_PUNTOS 108
 #define TOTAL_BALAS 8
 #define MAX_VIDA 3
 float velocidadAnimacion = 30.0f;
+
 
 typedef enum {
     jugador,
@@ -57,266 +58,279 @@ bool iaDisparoProcesado = false;
 
 float centroMesaZ = 0.0f;
 
+#include "raylib.h"
+#include "raymath.h"
+#include <stdlib.h>
+
+#define TOTAL_PUNTOS 108
 
 const float carita[TOTAL_PUNTOS][4] = {
-    // x         y          z          w
-    // CONTORNO DEL ROSTRO
+    // x         y          z          w (0: fijo, 1: ojo izq, 2: ojo der, 3: boca, 4: cejas)
+    // ================= CONTORNO DEL ROSTRO (0 - 24) =================
     { 0.1970f,  0.5403f, -0.04f, 0}, // 0  Frente superior derecha
     { 0.0407f,  0.5419f,  0.00f, 0}, // 1  Centro de la frente
     {-0.1308f,  0.5555f, -0.04f, 0}, // 2  Frente superior izquierda
     {-0.0453f,  1.0000f, -0.12f, 0}, // 3  Cráneo superior
     { 0.1897f,  0.9484f, -0.15f, 0}, // 4  Cráneo superior derecho
     {-0.2415f,  0.9561f, -0.15f, 0}, // 5  Cráneo superior izquierdo
-    {-0.4193f,  0.7991f, -0.22f, 0}, // 6  Sien izquierda
-    { 0.3750f,  0.8453f, -0.22f, 0}, // 7  Sien derecha
+    {-0.4193f,  0.7991f, -0.22f, 0}, // 6  Sien izquierda superior
+    { 0.3750f,  0.8453f, -0.22f, 0}, // 7  Sien derecha superior
     { 0.5164f,  0.6077f, -0.20f, 0}, // 8  Sien derecha
     {-0.5394f,  0.6100f, -0.20f, 0}, // 9  Sien izquierda
     {-0.5602f,  0.2841f, -0.12f, 0}, // 10 Mejilla izquierda
     { 0.5621f,  0.2748f, -0.12f, 0}, // 11 Mejilla derecha
-    {-0.4886f,  0.0531f, -0.16f, 0}, // 12 Mandíbula izquierda
-    {-0.4586f, -0.0808f, -0.16f, 0}, // 13 Mandíbula izquierda
+    {-0.4886f,  0.0531f, -0.16f, 0}, // 12 Mandíbula izquierda alta
+    {-0.4586f, -0.0808f, -0.16f, 0}, // 13 Mandíbula izquierda media
     {-0.3988f, -0.2702f, -0.15f, 0}, // 14 Mandíbula inferior izquierda
     {-0.3014f, -0.4598f, -0.10f, 0}, // 15 Ángulo mandibular izquierdo
-    {-0.1897f, -0.5692f, -0.08f, 0}, // 16 Cuello izquierdo
+    {-0.1897f, -0.5692f, -0.08f, 0}, // 16 Cuello/Submentón izquierdo
     {-0.0845f, -0.6443f, -0.05f, 0}, // 17 Mentón izquierdo
     { 0.0748f, -0.6769f,  0.00f, 0}, // 18 Mentón central
     { 0.2180f, -0.6584f, -0.05f, 0}, // 19 Mentón derecho
-    { 0.3358f, -0.5541f, -0.08f, 0}, // 20 Cuello derecho
+    { 0.3358f, -0.5541f, -0.08f, 0}, // 20 Cuello/Submentón derecho
     { 0.4373f, -0.4555f, -0.12f, 0}, // 21 Ángulo mandibular derecho
-    { 0.5209f, -0.3092f, -0.15f, 0}, // 22 Mandíbula derecha
-    { 0.5667f, -0.0960f, -0.16f, 0}, // 23 Mandíbula derecha
-    { 0.5730f,  0.1340f, -0.12f, 0}, // 24 Mejilla derecha
+    { 0.5209f, -0.3092f, -0.15f, 0}, // 22 Mandíbula derecha inferior
+    { 0.5667f, -0.0960f, -0.16f, 0}, // 23 Mandíbula derecha media
+    { 0.5730f,  0.1340f, -0.12f, 0}, // 24 Mejilla derecha baja
 
-    // PÓMULOS Y MEJILLAS
-    {-0.3314f,  0.6260f, -0.02f, 0}, // 25 Pómulo izquierdo
-    { 0.3405f,  0.6444f, -0.02f, 0}, // 26 Pómulo derecho
+    // ================= PÓMULOS Y MEJILLAS (25 - 28) =================
+    {-0.3314f,  0.6260f, -0.02f, 0}, // 25 Pómulo superior izquierdo
+    { 0.3405f,  0.6444f, -0.02f, 0}, // 26 Pómulo superior derecho
     { 0.3794f,  0.3794f,  0.02f, 0}, // 27 Pómulo derecho
     {-0.3570f,  0.3512f,  0.02f, 0}, // 28 Pómulo izquierdo
 
-    // CENTRO FACIAL
+    // ================= CENTRO FACIAL (29 - 44) =================
     { 0.0402f,  0.3810f,  0.06f, 0}, // 29 Puente nasal
     { 0.0540f,  0.2194f,  0.10f, 0}, // 30 Dorso nasal
     {-0.0222f,  0.1501f,  0.08f, 0}, // 31 Lateral nasal izquierdo
     { 0.1256f,  0.1455f,  0.08f, 0}, // 32 Lateral nasal derecho
     {-0.2670f, -0.0993f,  0.00f, 0}, // 33 Mejilla inferior izquierda
-    {-0.1353f, -0.2379f,  0.04f, 0}, // 34 Zona superior del labio
-    {-0.2578f, -0.2633f,  0.00f, 0}, // 35 Mejilla inferior izquierda
-    {-0.1399f, -0.3740f,  0.07f, 3}, // 36 Labio inferior izquierdo
-    { 0.0771f, -0.2701f,  0.1f, 3}, // 37 Zona superior del mentón
+    {-0.1353f, -0.2379f,  0.04f, 0}, // 34 Surco nasolabial izquierdo
+    {-0.2578f, -0.2633f,  0.00f, 0}, // 35 Mejilla baja izquierda
+    {-0.1399f, -0.3740f,  0.07f, 3}, // 36 Comisura/Labio izquierdo
+    { 0.0771f, -0.2701f,  0.10f, 3}, // 37 Filtrum (arriba del labio superior)
     { 0.3150f, -0.1847f,  0.00f, 0}, // 38 Mejilla inferior derecha
-    { 0.3217f, -0.3740f,  0.07f, 3}, // 39 Labio inferior derecho
+    { 0.3217f, -0.3740f,  0.07f, 3}, // 39 Comisura/Labio derecho
     { 0.4443f, -0.2078f, -0.02f, 0}, // 40 Mejilla exterior derecha
     { 0.4166f, -0.0138f,  0.00f, 0}, // 41 Mejilla derecha
-    { 0.2226f, -0.0161f,  0.04f, 0}, // 42 Lateral nasal derecho
+    { 0.2226f, -0.0161f,  0.04f, 0}, // 42 Lateral nasal derecho bajo
     {-0.0691f, -0.0416f,  0.08f, 0}, // 43 Base nasal izquierda
     { 0.1118f, -0.4834f,  0.08f, 3}, // 44 Mentón frontal
 
-    // FRENTE
+    // ================= FRENTE (45) =================
     { 0.0088f,  0.8042f, -0.08f, 0}, // 45 Centro superior de la frente
 
-    // OREJA IZQUIERDA
+    // ================= OREJA IZQUIERDA (46 - 49) =================
     {-0.6386f,  0.0531f, -0.30f, 0}, // 46 Oreja superior izquierda
     {-0.5886f, -0.0808f, -0.32f, 0}, // 47 Oreja media izquierda
     {-0.5088f, -0.2402f, -0.30f, 0}, // 48 Oreja inferior izquierda
     {-0.5686f,  0.0931f, -0.30f, 0}, // 49 Interior de oreja izquierda
 
-    // OREJA DERECHA
+    // ================= OREJA DERECHA (50 - 53) =================
     { 0.6921f,  0.2748f, -0.30f, 0}, // 50 Oreja media derecha
     { 0.6321f,  0.3548f, -0.30f, 0}, // 51 Oreja superior derecha
     { 0.6767f, -0.0460f, -0.32f, 0}, // 52 Oreja inferior derecha
     { 0.7230f,  0.1340f, -0.30f, 0}, // 53 Interior de oreja derecha
 
-    // LABIOS
-    { 0.0571f, -0.3601f,  0.12f, 3}, // 54 Labio superior
-    { 0.0718f, -0.3934f,  0.13f, 3}, // 55 Labio inferior
+    // ================= LABIOS CENTRALES (54 - 55) =================
+    { 0.0571f, -0.3601f,  0.12f, 3}, // 54 Labio superior centro
+    { 0.0718f, -0.3934f,  0.13f, 3}, // 55 Labio inferior centro
 
-    // OJO IZQUIERDO
+    // ================= OJO IZQUIERDO (56 - 61) =================
     {-0.1300f,  0.1310f,  0.03f, 1}, // 56 Extremo interno
     {-0.3800f,  0.1200f, -0.02f, 1}, // 57 Extremo externo
-    {-0.2000f,  0.2000f,  0.04f, 1}, // 58 Párpado superior
-    {-0.2000f,  0.0531f,  0.04f, 1}, // 59 Párpado inferior
-    {-0.2900f,  0.2000f,  0.04f, 1}, // 60 Zona superior
-    {-0.2900f,  0.0531f,  0.04f, 1}, // 61 Zona inferior
+    {-0.2000f,  0.2000f,  0.04f, 1}, // 58 Párpado superior interno
+    {-0.2000f,  0.0531f,  0.04f, 1}, // 59 Párpado inferior interno
+    {-0.2900f,  0.2000f,  0.04f, 1}, // 60 Párpado superior externo
+    {-0.2900f,  0.0531f,  0.04f, 1}, // 61 Párpado inferior externo
 
-    // OJO DERECHO
+    // ================= OJO DERECHO (62 - 67) =================
     { 0.4166f,  0.0700f,  0.03f, 2}, // 62 Extremo externo
     { 0.4900f,  0.1500f, -0.02f, 2}, // 63 Extremo exterior superior
     { 0.2000f,  0.1400f,  0.04f, 2}, // 64 Extremo interno
-    { 0.4000f,  0.2000f,  0.04f, 2}, // 65 Párpado superior
-    { 0.2900f,  0.2000f,  0.04f, 2}, // 66 Zona superior
+    { 0.4000f,  0.2000f,  0.04f, 2}, // 65 Párpado superior externo
+    { 0.2900f,  0.2000f,  0.04f, 2}, // 66 Párpado superior interno
     { 0.2900f,  0.0600f,  0.04f, 2}, // 67 Párpado inferior
 
-    // NARIZ
-    { 0.0540f,  0.0194f,  0.12f, 0}, // 68 Punta nasal
+    // ================= NARIZ DETALLADA (68 - 73) =================
+    { 0.0540f,  0.0194f,  0.12f, 0}, // 68 Punta nasal alta
     { 0.0640f, -0.1594f,  0.22f, 0}, // 69 Punta frontal de la nariz
     { 0.1540f, -0.1094f,  0.16f, 0}, // 70 Ala nasal derecha
     { 0.2040f, -0.1594f,  0.12f, 0}, // 71 Base lateral derecha
     {-0.0040f, -0.1094f,  0.16f, 0}, // 72 Ala nasal izquierda
     {-0.0540f, -0.1594f,  0.12f, 0}, // 73 Base lateral izquierda
 
-    // CURVATURA DE LABIOS
+    // ================= CURVATURA DE LABIOS (74 - 75) =================
     { 0.1271f, -0.3601f,  0.13f, 3}, // 74 Labio superior derecho
-    { 0.1418f, -0.3934f,  0.14f, 3}  // 75 Labio inferior derecho
+    { 0.1418f, -0.3934f,  0.14f, 3}, // 75 Labio inferior derecho
+
+    // ================= NUEVOS DETALLES FACIALES Y EXPRESIÓN (76 - 87) =================
+    // Ceja Izquierda
+    {-0.1100f,  0.2850f,  0.06f, 4}, // 76 Ceja izq interna (entrecejo)
+    {-0.2450f,  0.3150f,  0.05f, 4}, // 77 Ceja izq arco medio
+    {-0.3900f,  0.2650f,  0.01f, 4}, // 78 Ceja izq cola externa
+    // Ceja Derecha
+    { 0.1850f,  0.2850f,  0.06f, 4}, // 79 Ceja der interna (entrecejo)
+    { 0.3200f,  0.3150f,  0.05f, 4}, // 80 Ceja der arco medio
+    { 0.4600f,  0.2650f,  0.01f, 4}, // 81 Ceja der cola externa
+    // Centros oculares (para parpadeo / mirada)
+    {-0.2450f,  0.1300f,  0.05f, 1}, // 82 Pupila / centro ojo izquierdo
+    { 0.3400f,  0.1350f,  0.05f, 2}, // 83 Pupila / centro ojo derecho
+    // Detalle labial extra (lado izquierdo y comisuras)
+    {-0.0250f, -0.3601f,  0.12f, 3}, // 84 Labio superior izquierdo
+    {-0.0150f, -0.3934f,  0.13f, 3}, // 85 Labio inferior izquierdo
+    {-0.1950f, -0.3780f,  0.05f, 3}, // 86 Comisura extrema izquierda
+    { 0.2550f, -0.3780f,  0.05f, 3}, // 87 Comisura extrema derecha
+
+    // ================= CRÁNEO POSTERIOR Y CIERRE DE CABEZA (88 - 107) =================
+    // Anillo Superior-Medio (Coronilla y Parietales)
+    { 0.0000f,  1.0200f, -0.45f, 0}, // 88 Coronilla superior central
+    {-0.3200f,  0.9000f, -0.48f, 0}, // 89 Parietal superior izquierdo
+    { 0.3200f,  0.9000f, -0.48f, 0}, // 90 Parietal superior derecho
+    {-0.5200f,  0.6200f, -0.52f, 0}, // 91 Parietal medio izquierdo
+    { 0.5200f,  0.6200f, -0.52f, 0}, // 92 Parietal medio derecho
+
+    // Anillo Occipital (Parte trasera del cráneo)
+    { 0.0000f,  0.7200f, -0.75f, 0}, // 93 Occipital superior central
+    {-0.3800f,  0.4200f, -0.72f, 0}, // 94 Occipital medio izquierdo
+    { 0.3800f,  0.4200f, -0.72f, 0}, // 95 Occipital medio derecho
+    { 0.0000f,  0.3000f, -0.78f, 0}, // 96 Protuberancia occipital (centro atrás)
+
+    // Anillo Nuca y Detrás de las Orejas
+    {-0.5500f,  0.2200f, -0.52f, 0}, // 97 Detrás oreja izquierda superior
+    { 0.5500f,  0.2200f, -0.52f, 0}, // 98 Detrás oreja derecha superior
+    {-0.4600f, -0.1500f, -0.55f, 0}, // 99 Nuca lateral izquierda
+    { 0.4600f, -0.1500f, -0.55f, 0}, // 100 Nuca lateral derecha
+    { 0.0000f, -0.1200f, -0.70f, 0}, // 101 Nuca central
+
+    // Cilindro del Cuello y Tapa Inferior (Cierre hermético)
+    {-0.3400f, -0.5200f, -0.48f, 0}, // 102 Base cuello lateral izquierdo
+    { 0.3400f, -0.5200f, -0.48f, 0}, // 103 Base cuello lateral derecho
+    { 0.0000f, -0.5200f, -0.60f, 0}, // 104 Base cuello posterior
+    {-0.2200f, -0.7800f, -0.25f, 0}, // 105 Base cuello frontal izquierda
+    { 0.2200f, -0.7800f, -0.25f, 0}, // 106 Base cuello frontal derecha
+    { 0.0000f, -0.7800f, -0.35f, 0}  // 107 Centro base inferior (cierre total)
 };
+
 const int triangulos[][3] = {
-    {6, 25, 5},
-    {9, 25, 6},
-    {4, 26, 7},
-    {7, 26, 8},
-    {0, 27, 26},
-    {26, 27, 8},
-	{11, 27, 8},
-    {25, 28, 2},
-    {10, 28, 9},
-    {9, 28, 25},
-    {1, 29, 0},
-    {0, 29, 27},
-    {2, 29, 1},
+    // --- TRIÁNGULOS ORIGINALES DEL ROSTRO ---
+    {6, 25, 5}, {9, 25, 6}, {4, 26, 7}, {7, 26, 8},
+    {0, 27, 26}, {26, 27, 8}, {11, 27, 8}, {25, 28, 2},
+    {10, 28, 9}, {9, 28, 25}, {1, 29, 0}, {0, 29, 27},
+    {2, 29, 1}, {31, 32, 30}, {14, 33, 13}, {15, 35, 14},
+    {14, 35, 33}, {33, 35, 34}, {17, 36, 16}, {16, 36, 15},
+    {15, 36, 35}, {35, 36, 34}, {21, 39, 20}, {22, 39, 21},
+    {23, 40, 22}, {22, 40, 39}, {39, 40, 38}, {24, 41, 23},
+    {23, 41, 40}, {40, 41, 38}, {41, 42, 38}, {18, 44, 17},
+    {19, 44, 18}, {20, 44, 19}, {1, 45, 2}, {0, 45, 1},
+    {3, 45, 4}, {5, 45, 3}, {2, 45, 25}, {25, 45, 5},
+    {4, 45, 26}, {26, 45, 0}, {12, 47, 13}, {13, 48, 14},
+    {47, 48, 13}, {12, 49, 47}, {47, 49, 46}, {24, 50, 11},
+    {50, 51, 11}, {23, 52, 24}, {24, 53, 50}, {52, 53, 24},
+    {36, 54, 34}, {34, 54, 37}, {17, 55, 36}, {44, 55, 17},
+    {31, 56, 43}, {10, 57, 28}, {28, 58, 2}, {2, 58, 29},
+    {29, 58, 30}, {30, 58, 31}, {31, 58, 56}, {12, 57, 10},
+    {43, 59, 33}, {56, 59, 43}, {57, 60, 28}, {28, 60, 58},
+    {13, 61, 12}, {12, 61, 57}, {33, 61, 13}, {59, 61, 33},
+    {24, 62, 41}, {11, 63, 24}, {24, 63, 62}, {32, 64, 30},
+    {42, 64, 32}, {27, 65, 11}, {11, 65, 63}, {29, 66, 27},
+    {30, 66, 29}, {64, 66, 30}, {27, 66, 65}, {41, 67, 42},
+    {62, 67, 41}, {42, 67, 64}, {31, 68, 32}, {43, 68, 31},
+    {32, 68, 42}, {68, 70, 42}, {38, 71, 39}, {37, 71, 69},
+    {69, 71, 70}, {42, 71, 38}, {70, 71, 42}, {43, 72, 68},
+    {68, 72, 70}, {70, 72, 69}, {34, 73, 33}, {33, 73, 43},
+    {37, 73, 34}, {69, 73, 37}, {43, 73, 72}, {72, 73, 69},
+    {54, 74, 37}, {37, 74, 71}, {71, 74, 39}, {39, 75, 20},
+    {20, 75, 44}, {44, 75, 55},
 
-    {31, 32, 30},
-    {14, 33, 13},
-    {15, 35, 14},
-    {14, 35, 33},
-    {33, 35, 34},
-    {17, 36, 16},
-    {16, 36, 15},
-    {15, 36, 35},
-    {35, 36, 34},
+    // --- NUEVOS TRIÁNGULOS DE DETALLE FACIAL (CEJAS, OJOS, COMISURAS) ---
+    // Relieve Ceja Izquierda
+    {2, 76, 29}, {2, 77, 76}, {25, 77, 2}, {25, 78, 77}, {28, 78, 25},
+    // Relieve Ceja Derecha
+    {0, 29, 79}, {0, 79, 80}, {26, 80, 0}, {26, 81, 80}, {27, 81, 26},
+    // Relleno Ojo Izquierdo (cierra el globo ocular con el vértice 82)
+    {56, 82, 58}, {58, 82, 60}, {60, 82, 57}, {57, 82, 61}, {61, 82, 59}, {59, 82, 56},
+    // Relleno Ojo Derecho (cierra el globo ocular con el vértice 83)
+    {64, 66, 83}, {66, 65, 83}, {65, 63, 83}, {63, 62, 83}, {62, 67, 83}, {67, 64, 83},
+    // Relleno de Boca y Comisuras (84 - 87)
+    {36, 84, 54}, {36, 55, 85}, {84, 85, 54}, {85, 55, 54},
+    {36, 86, 35}, {36, 17, 86}, {39, 38, 87}, {39, 87, 20},
 
-    {21, 39, 20},
-    {22, 39, 21},
-    {23, 40, 22},
-    {22, 40, 39},
-    {39, 40, 38},
-    {24, 41, 23},
-    {23, 41, 40},
-    {40, 41, 38},
-    {41, 42, 38},
+    // --- CIERRE DE OREJAS AL CRÁNEO ---
+    {9, 49, 10}, {10, 49, 12}, {46, 48, 47}, {46, 49, 48},
+    {8, 11, 51}, {11, 24, 51}, {50, 52, 51}, {50, 53, 52},
 
-    {18, 44, 17},
-    {19, 44, 18},
-    {20, 44, 19},
+    // --- CRÁNEO SUPERIOR Y PARIETALES ---
+    {5, 89, 3}, {3, 89, 88}, {3, 88, 4}, {4, 88, 90},
+    {5, 6, 89}, {6, 9, 89}, {9, 91, 89},
+    {4, 90, 7}, {7, 90, 8}, {8, 90, 92},
 
-    {1, 45, 2},
-    {0, 45, 1},
-    {3, 45, 4},
-    {5, 45, 3},
-    {2, 45, 25},
-    {25, 45, 5},
-    {4, 45, 26},
-    {26, 45, 0},
+    // --- PARTE POSTERIOR (OCCIPITAL) ---
+    {89, 93, 88}, {88, 93, 90},
+    {89, 91, 94}, {89, 94, 93},
+    {90, 95, 92}, {90, 93, 95},
+    {93, 94, 96}, {93, 96, 95},
 
-    {12, 47, 13},
-    {13, 48, 14},
-    {47, 48, 13},
-    {12, 49, 47},
-    {47, 49, 46},
+    // --- LATERALES Y CONEXIÓN TRAS OREJAS ---
+    {9, 46, 91}, {46, 97, 91}, {91, 97, 94},
+    {8, 92, 51}, {51, 92, 98}, {92, 95, 98},
+    {46, 48, 97}, {48, 99, 97}, {97, 99, 94},
+    {51, 98, 52}, {52, 98, 100}, {98, 95, 100},
 
-    {24, 50, 11},
-    {50, 51, 11},
+    // --- NUCA ---
+    {94, 99, 96}, {96, 99, 101},
+    {95, 96, 100}, {96, 101, 100},
 
-    {23, 52, 24},
-    {24, 53, 50},
-    {52, 53, 24},
+    // --- CUELLO Y MANDÍBULA INFERIOR ---
+    {48, 14, 15}, {48, 15, 99}, {15, 102, 99},
+    {52, 21, 22}, {52, 100, 21}, {21, 100, 103},
+    {99, 102, 101}, {101, 102, 104},
+    {100, 101, 103}, {101, 104, 103},
 
-    {36, 54, 34},
-    {34, 54, 37},
-    {17, 55, 36},
-    {44, 55, 17},
+    // --- BASE DEL CUELLO Y CIERRE INFERIOR HERMÉTICO ---
+    {15, 16, 105}, {15, 105, 102},
+    {16, 17, 105}, {17, 18, 105},
+    {18, 19, 106}, {19, 20, 106},
+    {20, 21, 106}, {21, 103, 106},
+    {18, 106, 105}, // Puente central bajo el mentón
 
-    {31, 56, 43},
-    {10, 57, 28},
-    {28, 58, 2},
-    {2, 58, 29},
-    {29, 58, 30},
-    {30, 58, 31},
-    {31, 58, 56},
-	{12, 57, 10},
-    {43, 59, 33},
-    {56, 59, 43},
-    {57, 60, 28},
-    {28, 60, 58},
-    {13, 61, 12},
-    {12, 61, 57},
-    {33, 61, 13},
-    {59, 61, 33},
-
-    {24, 62, 41},
-    {11, 63, 24},
-    {24, 63, 62},
-    {32, 64, 30},
-    {42, 64, 32},
-
-    {27, 65, 11},
-    {11, 65, 63},
-    {29, 66, 27},
-    {30, 66, 29},
-    {64, 66, 30},
-    {27, 66, 65},
-
-    {41, 67, 42},
-    {62, 67, 41},
-    {42, 67, 64},
-
-    {31, 68, 32},
-    {43, 68, 31},
-    {32, 68, 42},
-    {68, 70, 42},
-
-    {38, 71, 39},
-    {37, 71, 69},
-    {69, 71, 70},
-    {42, 71, 38},
-    {70, 71, 42},
-
-    {43, 72, 68},
-    {68, 72, 70},
-    {70, 72, 69},
-
-    {34, 73, 33},
-    {33, 73, 43},
-    {37, 73, 34},
-    {69, 73, 37},
-    {43, 73, 72},
-    {72, 73, 69},
-
-    {54, 74, 37},
-
-    {37, 74, 71},
-    {71, 74, 39},
-    {39, 75, 20},
-    {20, 75, 44},
-    {44, 75, 55},
+    // Tapa final convergiendo en el vértice 107
+    {105, 106, 107},
+    {106, 103, 107},
+    {103, 104, 107},
+    {104, 102, 107},
+    {102, 105, 107}
 };
 
-//Definir el registro pa' los vÃ©rtices (puntos)
-typedef struct Vecino
-{
-	int destino; //Ã­ndice del nodo al que me voy a conectar
-	struct Vecino *sig; //Siguiente vecino
-}Vecino;
+// ================= ESTRUCTURAS DEL GRAFO =================
+typedef struct Vecino {
+    int destino;
+    struct Vecino *sig;
+} Vecino;
 
-//VÃ©rtice, nodo, punto
-typedef struct 
-{
-	float x, y, z;//eje horizontal y vertical
-	float h, v; //de textura horizontal y vertical
+typedef struct {
+    float x, y, z;
+    float h, v;
     int tipo;
-	Vecino *adyacente;
-}Punto;
+    Vecino *adyacente;
+} Punto;
 
 Punto grafo[TOTAL_PUNTOS];
 
-Punto *ojoizq[6];
-Punto *ojoder[6];
-Punto *boca[8];
+// Segmentos ampliados para expresiones más ricas
+Punto *ojoizq[7];
+Punto *ojoder[7];
+Punto *boca[12];
+Punto *cejas[6];
 
-Punto bocarep[8];
-Punto ojoizqrep[6];
-Punto ojoderrep[6];
+Punto ojoizqrep[7];
+Punto ojoderrep[7];
+Punto bocarep[12];
+Punto cejasrep[6];
 
-int total_boca = 8;
-int total_ojoder = 6;
+int total_ojos = 7;
+int total_boca = 12;
+int total_cejas = 6;
 
 Model modeloCara = {0};
 
@@ -334,192 +348,68 @@ void InicializarGrafo(void)
 
 void InicializarSegmentos(void)
 {
-    // OJO IZQUIERDO
-    int indicesOjoIzq[6] = {
-        56, 57, 58, 59, 60, 61
-    };
+    // Incluye pupila/centro (82 y 83)
+    int indicesOjoIzq[7] = { 56, 57, 58, 59, 60, 61, 82 };
+    int indicesOjoDer[7] = { 64, 62, 65, 67, 66, 63, 83 };
 
-    // OJO DERECHO
-    int indicesOjoDer[6] = {
-        64, 62, 65, 67, 66, 63
-    };
+    // Incluye detalles labiales y comisuras (84 - 87)
+    int indicesBoca[12] = { 36, 37, 39, 44, 54, 55, 74, 75, 84, 85, 86, 87 };
 
-    // BOCA
-    int indicesBoca[8] = {
-        36, 37, 39, 44, 54, 55, 74, 75
-    };
+    // Cejas izquierda (76-78) y derecha (79-81)
+    int indicesCejas[6] = { 76, 77, 78, 79, 80, 81 };
 
-    for (int i = 0; i < 6; i++)
+    for (int i = 0; i < total_ojos; i++)
     {
         ojoizq[i] = &grafo[indicesOjoIzq[i]];
         ojoder[i] = &grafo[indicesOjoDer[i]];
-
         ojoizqrep[i] = grafo[indicesOjoIzq[i]];
         ojoderrep[i] = grafo[indicesOjoDer[i]];
     }
 
-    for (int i = 0; i < 8; i++)
+    for (int i = 0; i < total_boca; i++)
     {
         boca[i] = &grafo[indicesBoca[i]];
         bocarep[i] = grafo[indicesBoca[i]];
+    }
+
+    for (int i = 0; i < total_cejas; i++)
+    {
+        cejas[i] = &grafo[indicesCejas[i]];
+        cejasrep[i] = grafo[indicesCejas[i]];
     }
 }
 
 void conexion(int origen, int destino)
 {
-	Vecino *nuevo = (Vecino*)malloc(sizeof(Vecino)); 
-
+    Vecino *nuevo = (Vecino*)malloc(sizeof(Vecino));
     if (nuevo == NULL) return;
-
-	nuevo->destino = destino;
-	nuevo->sig = grafo[origen].adyacente;
-	grafo[origen].adyacente = nuevo;
+    nuevo->destino = destino;
+    nuevo->sig = grafo[origen].adyacente;
+    grafo[origen].adyacente = nuevo;
 }
 
 void ConstruirConexiones(void)
 {
     int totalTriangulos = sizeof(triangulos) / sizeof(triangulos[0]);
-
     for (int i = 0; i < totalTriangulos; i++)
     {
         int a = triangulos[i][0];
         int b = triangulos[i][1];
         int c = triangulos[i][2];
 
-        conexion(a, b);
-        conexion(b, a);
-
-        conexion(b, c);
-        conexion(c, b);
-
-        conexion(c, a);
-        conexion(a, c);
+        conexion(a, b); conexion(b, a);
+        conexion(b, c); conexion(c, b);
+        conexion(c, a); conexion(a, c);
     }
 }
 
-void CaraSeria(void)
+// ================= ACTUALIZACIÓN DE MALLA EN GPU =================
+void ActualizarModeloCara(void)
 {
-    for (int i = 0; i < total_boca; i++)
-    {
-        boca[i]->x = bocarep[i].x;
-        boca[i]->y = bocarep[i].y;
-    }
+    if (modeloCara.meshCount == 0) return;
 
-    for (int i = 0; i < total_ojoder; i++)
-    {
-        ojoder[i]->x = ojoderrep[i].x;
-        ojoder[i]->y = ojoderrep[i].y;
-
-        ojoizq[i]->x = ojoizqrep[i].x;
-        ojoizq[i]->y = ojoizqrep[i].y;
-    }
-}
-
-void CaraTriste(void)
-{
-    CaraSeria();
-
-    ojoder[0]->y += 0.06f;
-    ojoder[5]->y += 0.06f;
-
-    ojoizq[3]->y += 0.06f;
-    ojoizq[5]->y += 0.06f;
-
-    boca[0]->x += 0.04f;
-    boca[0]->y -= 0.05f;
-
-    boca[1]->y -= 0.05f;
-
-    boca[2]->x -= 0.04f;
-    boca[2]->y -= 0.05f;
-
-    boca[3]->y += 0.02f;
-
-    boca[4]->y -= 0.02f;
-    boca[5]->y -= 0.02f;
-    boca[6]->y -= 0.02f;
-    boca[7]->y -= 0.02f;
-}
-
-void CaraFeliz(){
-	CaraSeria();
-	ojoder[1]->x-=.02;//56
-	ojoizq[1]->x+=.02;//57
-
-	ojoder[2]->x+=.02;//56
-	ojoizq[0]->x-=.02;//57
-
-	boca[0]->x;//36
-	boca[0]->y+=0.02;//36
-	boca[1]->x;//37
-	boca[1]->y-=0.05;//37
-	boca[2]->x;//39
-	boca[2]->y+=0.02;//39
-	boca[3]->x;//44
-	boca[3]->y-=0.05;//44
-	boca[4]->x;//54
-	boca[4]->y+=.02;//54
-	boca[5]->x;//55
-	boca[5]->y-=.02;//55
-	boca[6]->x;//74
-	boca[6]->y+=.02;//74
-	boca[7]->x;//75
-	boca[7]->y-=.02;//75
-}
-
-void CaraEnojada(){
-	CaraSeria();
-	ojoder[0]->x+=.05;
-	ojoder[1]->y+=.12;
-	ojoder[2]->y-=.03;
-	ojoder[3]->y+=.03;
-
-	ojoizq[0]->y-=.05;//56
-	ojoizq[1]->y+=.12;//57
-	ojoizq[2]->y-=.01;//58
-	ojoizq[3]->x-=.03;//59
-	ojoizq[4]->y+=.03;//60
-	ojoizq[5]->y+=.03;//61
-	ojoizq[5]->x-=.09;//61
-
-	boca[0]->x;//36
-	boca[0]->y-=0.05;//36
-	boca[1]->x;//37
-	boca[1]->y-=0.05;//37
-	boca[2]->x;//39
-	boca[2]->y-=0.05;//39
-	boca[3]->x;//44
-	boca[3]->y-=0.05;//44
-	boca[4]->x;//54
-	boca[4]->y+=.02;//54
-	boca[5]->x;//55
-	boca[5]->y-=.02;//55
-	boca[6]->x;//74
-	boca[6]->y+=.02;//74
-	boca[7]->x;//75
-	boca[7]->y-=.02;//75
-}
-
-Model CrearModeloCara(void)
-{
+    Mesh *mesh = &modeloCara.meshes[0];
     int totalTriangulos = sizeof(triangulos) / sizeof(triangulos[0]);
-
-    Mesh mesh = {0};
-
-    // Cada triángulo aporta 3 vértices
-    mesh.vertexCount = totalTriangulos * 3;
-    mesh.triangleCount = totalTriangulos;
-
-    // Reservar memoria para los vértices y normales
-    mesh.vertices = MemAlloc(mesh.vertexCount * 3 * sizeof(float));
-    mesh.normals = MemAlloc(mesh.vertexCount * 3 * sizeof(float));
-
-    if (mesh.vertices == NULL || mesh.normals == NULL)
-    {
-        TraceLog(LOG_ERROR, "No se pudo reservar memoria para el Mesh");
-        return (Model){0};
-    }
-
     int indice = 0;
 
     for (int i = 0; i < totalTriangulos; i++)
@@ -532,16 +422,165 @@ Model CrearModeloCara(void)
         Vector3 b = {grafo[v1].x, grafo[v1].y, grafo[v1].z};
         Vector3 c = {grafo[v2].x, grafo[v2].y, grafo[v2].z};
 
-        // Calcular normal del triángulo
         Vector3 normal = Vector3Normalize(
-            Vector3CrossProduct(
-                Vector3Subtract(b, a),
-                Vector3Subtract(c, a)
-            )
+            Vector3CrossProduct(Vector3Subtract(b, a), Vector3Subtract(c, a))
         );
 
         Vector3 vertices[3] = {a, b, c};
+        for (int j = 0; j < 3; j++)
+        {
+            mesh->vertices[indice * 3 + 0] = vertices[j].x;
+            mesh->vertices[indice * 3 + 1] = vertices[j].y;
+            mesh->vertices[indice * 3 + 2] = vertices[j].z;
 
+            mesh->normals[indice * 3 + 0] = normal.x;
+            mesh->normals[indice * 3 + 1] = normal.y;
+            mesh->normals[indice * 3 + 2] = normal.z;
+            indice++;
+        }
+    }
+
+    UpdateMeshBuffer(*mesh, 0, mesh->vertices, mesh->vertexCount * 3 * sizeof(float), 0);
+    UpdateMeshBuffer(*mesh, 2, mesh->normals, mesh->vertexCount * 3 * sizeof(float), 0);
+}
+
+// ================= EXPRESIONES FACIALES MEJORADAS =================
+void CaraSeria(void)
+{
+    for (int i = 0; i < total_boca; i++) {
+        boca[i]->x = bocarep[i].x;
+        boca[i]->y = bocarep[i].y;
+        boca[i]->z = bocarep[i].z;
+    }
+    for (int i = 0; i < total_ojos; i++) {
+        ojoder[i]->x = ojoderrep[i].x;
+        ojoder[i]->y = ojoderrep[i].y;
+        ojoizq[i]->x = ojoizqrep[i].x;
+        ojoizq[i]->y = ojoizqrep[i].y;
+    }
+    for (int i = 0; i < total_cejas; i++) {
+        cejas[i]->x = cejasrep[i].x;
+        cejas[i]->y = cejasrep[i].y;
+    }
+    ActualizarModeloCara();
+}
+
+void CaraTriste(void)
+{
+    CaraSeria();
+
+    // Cejas inclinadas hacia afuera (expresión de preocupación)
+    cejas[0]->y += 0.035f; // Ceja izq interna sube
+    cejas[2]->y -= 0.045f; // Ceja izq externa cae
+    cejas[3]->y += 0.035f; // Ceja der interna sube
+    cejas[5]->y -= 0.045f; // Ceja der externa cae
+
+    // Párpados ligeramente caídos
+    ojoizq[4]->y -= 0.025f;
+    ojoder[2]->y -= 0.025f;
+
+    // Comisuras hacia abajo
+    boca[0]->x += 0.03f;  boca[0]->y -= 0.05f;
+    boca[10]->x += 0.03f; boca[10]->y -= 0.06f; // Comisura extrema izq
+    boca[2]->x -= 0.03f;  boca[2]->y -= 0.05f;
+    boca[11]->x -= 0.03f; boca[11]->y -= 0.06f; // Comisura extrema der
+
+    boca[1]->y -= 0.04f;
+    boca[3]->y += 0.02f;
+
+    ActualizarModeloCara();
+}
+
+void CaraFeliz(void)
+{
+    CaraSeria();
+
+    // Cejas ligeramente elevadas
+    for (int i = 0; i < total_cejas; i++) cejas[i]->y += 0.025f;
+
+    // Párpados inferiores suben por la sonrisa (smize)
+    ojoizq[3]->y += 0.025f;
+    ojoizq[5]->y += 0.025f;
+    ojoder[3]->y += 0.025f;
+
+    // Sonrisa amplia usando las nuevas comisuras (10 y 11)
+    boca[0]->x -= 0.03f;  boca[0]->y += 0.04f;
+    boca[10]->x -= 0.04f; boca[10]->y += 0.05f;
+    boca[2]->x += 0.03f;  boca[2]->y += 0.04f;
+    boca[11]->x += 0.04f; boca[11]->y += 0.05f;
+
+    // Apertura leve de labios
+    boca[4]->y += 0.015f;
+    boca[6]->y += 0.015f;
+    boca[8]->y += 0.015f;
+
+    boca[5]->y -= 0.03f;
+    boca[7]->y -= 0.03f;
+    boca[9]->y -= 0.03f;
+
+    ActualizarModeloCara();
+}
+
+void CaraEnojada(void)
+{
+    CaraSeria();
+
+    // Entrecejo fruncido hacia abajo y adentro
+    cejas[0]->x += 0.03f; cejas[0]->y -= 0.06f;
+    cejas[1]->y -= 0.03f;
+    cejas[2]->y += 0.03f;
+
+    cejas[3]->x -= 0.03f; cejas[3]->y -= 0.06f;
+    cejas[4]->y -= 0.03f;
+    cejas[5]->y += 0.03f;
+
+    // Ojos entrecerrados
+    ojoizq[2]->y -= 0.03f;
+    ojoder[4]->y -= 0.03f;
+
+    // Boca tensa hacia abajo
+    boca[0]->y -= 0.04f;
+    boca[10]->y -= 0.05f;
+    boca[2]->y -= 0.04f;
+    boca[11]->y -= 0.05f;
+    boca[1]->y -= 0.03f;
+
+    ActualizarModeloCara();
+}
+
+Model CrearModeloCara(void)
+{
+    int totalTriangulos = sizeof(triangulos) / sizeof(triangulos[0]);
+    Mesh mesh = {0};
+
+    mesh.vertexCount = totalTriangulos * 3;
+    mesh.triangleCount = totalTriangulos;
+
+    mesh.vertices = MemAlloc(mesh.vertexCount * 3 * sizeof(float));
+    mesh.normals = MemAlloc(mesh.vertexCount * 3 * sizeof(float));
+
+    if (mesh.vertices == NULL || mesh.normals == NULL)
+    {
+        TraceLog(LOG_ERROR, "No se pudo reservar memoria para el Mesh");
+        return (Model){0};
+    }
+
+    int indice = 0;
+    for (int i = 0; i < totalTriangulos; i++)
+    {
+        int v0 = triangulos[i][0];
+        int v1 = triangulos[i][1];
+        int v2 = triangulos[i][2];
+
+        Vector3 a = {grafo[v0].x, grafo[v0].y, grafo[v0].z};
+        Vector3 b = {grafo[v1].x, grafo[v1].y, grafo[v1].z};
+        Vector3 c = {grafo[v2].x, grafo[v2].y, grafo[v2].z};
+
+        Vector3 normal = Vector3Normalize(
+            Vector3CrossProduct(Vector3Subtract(b, a), Vector3Subtract(c, a))
+        );
+
+        Vector3 vertices[3] = {a, b, c};
         for (int j = 0; j < 3; j++)
         {
             mesh.vertices[indice * 3 + 0] = vertices[j].x;
@@ -551,20 +590,15 @@ Model CrearModeloCara(void)
             mesh.normals[indice * 3 + 0] = normal.x;
             mesh.normals[indice * 3 + 1] = normal.y;
             mesh.normals[indice * 3 + 2] = normal.z;
-
             indice++;
         }
     }
 
-    // Enviar el Mesh a la GPU
-    UploadMesh(&mesh, false);
+    // dynamic = true permite actualizar los vértices en tiempo real con UpdateMeshBuffer
+    UploadMesh(&mesh, true);
 
-    // Convertir Mesh en Model
     Model modelo = LoadModelFromMesh(mesh);
-
-    // Color base
-    modelo.materials[0].maps[MATERIAL_MAP_DIFFUSE].color =
-        (Color){240, 240, 240, 255};
+    modelo.materials[0].maps[MATERIAL_MAP_DIFFUSE].color = (Color){240, 225, 210, 255};
 
     return modelo;
 }
@@ -619,6 +653,7 @@ typedef struct ListaObjetos
 typedef struct NodoBala
 {
     Objeto bala;
+    bool revelada;
     struct NodoBala *sig;
 } Bala;
 
@@ -628,6 +663,8 @@ typedef struct PilaBalas
     int cantidad;
 } PilaBalas;
 
+void ReasignarModelo(ListaObjetos *lista, const char *nombre, Model nuevoModelo);
+Objeto *ObtenerObjeto(ListaObjetos *lista, const char *nombre);
 
 void RevisarVictoria(PilaBalas *vidaJugador, PilaBalas *vidaPC)
 {
@@ -648,7 +685,7 @@ int push(PilaBalas *pila, Objeto bala)
 
     if (nuevo == NULL)
         return 0;
-
+    nuevo->revelada=false;
     nuevo->bala = bala;
     nuevo->sig = pila->head;
 
@@ -716,12 +753,10 @@ void append(Objeto obj, ListaObjetos **head)
     nuevo->obj = obj;
     nuevo->sig = NULL;
 
-    // Si la lista está vacía
     if (*head == NULL) {
         *head = nuevo;
         return;
     }
-    // Buscar el último nodo
     ListaObjetos *actual = *head;
 
     while (actual->sig != NULL) {
@@ -790,6 +825,7 @@ BoundingBox TransformarBoundingBox(BoundingBox caja,Vector3 posicion,Vector3 eje
 
     return nuevaCaja;
 }
+
 float tiempoanimacion = 0.0f;
 
 //animacion escopeta
@@ -824,6 +860,7 @@ Vector3 escalaEscopetaMano = {0.7f, 0.7f, 0.7f};
 Vector3 ReflejarPosicionIA(Vector3 posicion)
 {
     posicion.z = (2.0f * centroMesaZ) - posicion.z;
+    posicion.z +=5.6f;
     return posicion;
 }
 
@@ -865,7 +902,6 @@ void DibujarModelos(ListaObjetos *lista,Objeto seleccionado,Shader spotlight,int
             }
         // Color de selección inicialmente desactivado
         float colorSeleccion[4] = {1.0f, 0.85f, 0.0f, 0.0f};
-
         // Activar iluminación únicamente para el objeto seleccionado
         if (seleccionado.activo &&
             strcmp(objeto.nombre, seleccionado.nombre) == 0)
@@ -941,35 +977,10 @@ bool ActualizarBoton(Boton *boton)
 }
 
 
-float rot_x = 0.0f;
-float rot_y = 0.0f;
-float rot_z = 0.0f;
+int balasRojas = 0;
+int balasAzules = 0;
 
-float scale = 1.0f;
-
-
-void DibujarCara(void)
-{
-    rlPushMatrix();
-
-        rlTranslatef(0.0f, 5.5f, 0.0f);
-
-        rlRotatef(rot_x, 1.0f, 0.0f, 0.0f);
-        rlRotatef(rot_y, 0.0f, 1.0f, 0.0f);
-        rlRotatef(rot_z, 0.0f, 0.0f, 1.0f);
-
-        rlScalef(scale, scale, scale);
-
-        DrawModel(
-            modeloCara,
-            (Vector3){0, 0, 0},
-            1.0f,
-            WHITE
-        );
-
-    rlPopMatrix();
-}
-
+float tiempoMensajeInicio = 0.0f;
 //void dibujarBotones (
 void InstanciarBala(PilaBalas *pila) {
     int NumBalas = 1 + rand() % TOTAL_BALAS;; // Generar un número aleatorio entre 1 y 8
@@ -1071,6 +1082,25 @@ void InstanciarBala(PilaBalas *pila) {
     }
 }
 
+void ContarBalas(PilaBalas *pila)
+{
+    Bala *actual = pila->head;
+
+    balasRojas = 0;
+    balasAzules = 0;
+
+    while (actual != NULL)
+    {
+        if (strcmp(actual->bala.nombre, "bala roja") == 0)
+            balasRojas++;
+
+        else if (strcmp(actual->bala.nombre, "bala azul") == 0)
+            balasAzules++;
+
+        actual = actual->sig;
+    }
+}
+
 void InstanciarCorazones(PilaBalas *pila,int juga)
 {
     if (pila == NULL || pila->cantidad >= 3) return;
@@ -1147,7 +1177,6 @@ void inicializarObjetos(ListaObjetos** lista) {
     Model lupa = LoadModel("lupa.glb");
     Model boton = LoadModel("boton.glb");
     Model botonbase = LoadModel("botonbase.glb");
-    Model Cozaronholder = LoadModel("Vida.glb");
 
     Objeto objEscopeta;
     objEscopeta.modelo = escopeta;
@@ -1229,16 +1258,21 @@ void inicializarObjetos(ListaObjetos** lista) {
     cajacara.max= (Vector3){ 1.0f, 6.5f,  1.0f};
     cajacara.min= (Vector3){-1.0f, 4.5f, -1.0f};
 
-    Objeto cara;
-    cara.nombre="cara";
-    modeloCara = CrearModeloCara();
-    cara.caja=cajacara;
-    cara.activo=true;
-    cara.modelo=modeloCara;
-    append(cara,lista);
+    Objeto cara = {0};
 
+    cara.nombre = "cara";
+    modeloCara = CrearModeloCara();
+    cara.modelo = modeloCara;
+    cara.caja = cajacara;
+    cara.activo = true;
+
+    cara.posicion = (Vector3){0.0f, 5.5f, 0.0f};
+    cara.ejeRotacion = (Vector3){0.0f, 1.0f, 0.0f};
+    cara.rotacion = 0.0f;
+    cara.escala = (Vector3){1.0f, 1.0f, 1.0f};
+    append(cara, lista);
     Objeto CorazonContainer;
-    CorazonContainer.modelo = Cozaronholder;
+    CorazonContainer.modelo=LoadModel("Vida.glb");
     CorazonContainer.posicion = (Vector3){ -1.2f, 4.1f, 2.3f };
     CorazonContainer.ejeRotacion = (Vector3){ 0, 1, 0 };
     CorazonContainer.rotacion = 130.0f;
@@ -1247,7 +1281,7 @@ void inicializarObjetos(ListaObjetos** lista) {
     CorazonContainer.modeloruta="Vida.glb";
     CorazonContainer.escala = (Vector3){ .5f, .5f, .5f };
     CorazonContainer.caja = TransformarBoundingBox(
-        GetModelBoundingBox(Cozaronholder),
+        GetModelBoundingBox(CorazonContainer.modelo),
         CorazonContainer.posicion,
         CorazonContainer.ejeRotacion,
         CorazonContainer.rotacion,
@@ -1256,7 +1290,7 @@ void inicializarObjetos(ListaObjetos** lista) {
     append(CorazonContainer,lista);
 
     Objeto CorazonContainer1;
-    CorazonContainer1.modelo = Cozaronholder;
+    CorazonContainer1.modelo = LoadModel("Vida.glb");
     CorazonContainer1.posicion = (Vector3){ 1.5f, 4.1f, -1.2f };
     CorazonContainer1.ejeRotacion = (Vector3){ 0, 1, 0 };
     CorazonContainer1.rotacion = 70.0f;
@@ -1265,7 +1299,7 @@ void inicializarObjetos(ListaObjetos** lista) {
     CorazonContainer1.modeloruta="Vida.glb";
     CorazonContainer1.escala = (Vector3){ .5f, .5f, .5f };
     CorazonContainer1.caja = TransformarBoundingBox(
-        GetModelBoundingBox(Cozaronholder),
+        GetModelBoundingBox(LoadModel("Vida.glb")),
         CorazonContainer1.posicion,
         CorazonContainer1.ejeRotacion,
         CorazonContainer1.rotacion,
@@ -1361,12 +1395,14 @@ void MouseControl(Camera3D *camara,float delta, Vector2 mouse){
 
 }
 
+
 void ActualizarIA(
     float delta,
     PilaBalas *pila,
     PilaBalas *corazones,
     PilaBalas *pccorazones,
-    Sound disparo
+    Sound disparo,
+    ListaObjetos *objetos
 )
 {
     if (turnoActual != pc || turnoActual == terminado)
@@ -1489,6 +1525,8 @@ void ActualizarIA(
 
                         if (iaDisparoPropio)
                         {
+                            CaraEnojada();
+
                             Bala *corazon = pop(pccorazones);
 
                             if (corazon != NULL)
@@ -1499,6 +1537,7 @@ void ActualizarIA(
                         }
                         else
                         {
+                            CaraFeliz();
                             Bala *corazon = pop(corazones);
 
                             if (corazon != NULL)
@@ -1510,14 +1549,22 @@ void ActualizarIA(
 
                         CambiarTurno();
                     }
-                    else
+                   else
                     {
-                        // Si dispara al jugador, cambia el turno.
-                        // Si se dispara a sí misma, conserva el turno.
                         if (!iaDisparoPropio)
+                        {
+                            CaraTriste();
                             CambiarTurno();
-                    }
+                        }
+                        else
+                        {
+                            CaraFeliz();
+                        }
 
+                     
+                    }
+                        Model nuevomodelo = CrearModeloCara();
+                        ReasignarModelo(objetos, "cara", nuevomodelo);
                     UnloadModel(bala->bala.modelo);
                     free(bala);
                 }
@@ -1533,11 +1580,15 @@ void ActualizarIA(
         }
     }
 }
+
 int main(void)
 {
     float timer = 0.0f;
-
     InitAudioDevice();
+    Music atmosfera = LoadMusicStream("atmosfera.wav");
+    PlayMusicStream(atmosfera);
+    Sound recarga = LoadSound("recarga.wav");
+    Sound shell = LoadSound("shell.wav");
     Sound patito = LoadSound("patitouwu.wav");
     Sound disparo = LoadSound("disparo.wav");
     InitWindow(1280, 720, "buckshot roulete");
@@ -1554,7 +1605,8 @@ int main(void)
     PilaBalas pila;
     InicializarPila(&pila);
     InstanciarBala(&pila);
-
+    
+    ContarBalas(&pila);
     PilaBalas corazones;
     InicializarPila(&corazones);
     InstanciarCorazones(&corazones,0);
@@ -1570,7 +1622,6 @@ int main(void)
     camara.fovy = 60.0f;
     camara.projection = CAMERA_PERSPECTIVE;
 
-    
 
     // Variables para controlar la rotación de la cámara en primera persona
     // CONTROL DEL MOUSE
@@ -1596,8 +1647,44 @@ int main(void)
     );
     while (!WindowShouldClose())
     {
+        if (CantidadBalas(&pila)==0)
+        {
+            LiberarPila(&pila);
+            InstanciarBala(&pila);
+        }
+        UpdateMusicStream(atmosfera);
         float delta = GetFrameTime();
+        if (tiempoMensajeInicio < 4.0f)
+            tiempoMensajeInicio += delta;
+        if (tiempoMensajeInicio < 4.0f)
+        {
+            DrawRectangle(
+                350, 250,
+                580, 150,
+                (Color){0, 0, 0, 220}
+            );
 
+            DrawText(
+                "INICIO DE LA PARTIDA",
+                470, 270,
+                25,
+                WHITE
+            );
+
+            DrawText(
+                TextFormat("Balas rojas: %d", balasRojas),
+                450, 325,
+                25,
+                RED
+            );
+
+            DrawText(
+                TextFormat("Balas azules: %d", balasAzules),
+                650, 325,
+                25,
+                SKYBLUE
+            );
+        }
         Vector2 mouse = GetMouseDelta();
         MouseControl(&camara,delta,mouse);
        
@@ -1606,7 +1693,7 @@ int main(void)
             ClearBackground(BLACK);
 
             BeginMode3D(camara);
-            DibujarCara();   
+            //DibujarCara();   
 
             // Actualizar potencia de luz
             if (IsKeyDown(KEY_UP))
@@ -1667,7 +1754,7 @@ int main(void)
 
             // Detectar objeto seleccionado
             sele= DetectarColision(&camara, lista);
-            if (!ObjActual)
+            if (sele.nombre != NULL && ((!ObjActual && strcmp(sele.nombre, "cara") != 0) || (ObjActual && strcmp(sele.nombre, "cara") == 0)))
             {
                 seleccionado = sele;
             }
@@ -1675,7 +1762,7 @@ int main(void)
             {
                 // Con un objeto en la mano, solo permitimos iluminar el botón
                 if (sele.activo &&
-                    strcmp(sele.nombre, "botondisparo") == 0)
+                    (strcmp(sele.nombre, "botondisparo") == 0 || strcmp(sele.nombre, "cara"))  )
                 {
                     seleccionado = sele;
                 }
@@ -1703,6 +1790,13 @@ int main(void)
                             tiempoanimacion = 0.0f;
                         }
                     }
+                    if (seleccionado.activo && seleccionado.nombre != NULL && strcmp(seleccionado.nombre, "lupa") == 0 && !animando && !escopetaEnMano)
+                    {
+                        Bala *bala=ObtenerBala(&pila,0);
+                        bala->revelada=true;
+                        seleccionado.activo=false;
+                        UnloadModel(seleccionado.modelo);
+                    }
                 }
 
                 if (sele.activo && sele.nombre != NULL && strcmp(sele.nombre, "botondisparo") == 0 && !agarrandoEscopeta)
@@ -1723,10 +1817,12 @@ int main(void)
                     tiempoanimacion = 0.0f;
                 }
             }
-        int des;    
+        int des;  
+        bool ya=false;  
         // ANIMACIÓN DE RECOGER ESCOPETA
         if (agarrandoEscopeta)
         {
+            if (!ya) {PlaySound(recarga); ya=true;}
             tiempoanimacion += delta;
 
             float t = tiempoanimacion / duracionAgarrar;
@@ -1846,8 +1942,9 @@ int main(void)
             timer += GetFrameTime();
             if (timer >= 1.0f)
             {
+                
                 Bala *bala = pop(&pila);
-
+                PlaySound(shell);
                 if (bala != NULL)
                 {
                     if (strcmp(bala->bala.nombre, "bala roja") == 0)
@@ -1888,19 +1985,22 @@ int main(void)
                     
                 }
                 RevisarVictoria(&corazones, &pccorazones);
-                timer = 0.0f;
+                
                 DisparoEscena = false;
                 disparoProcesado = true;
                 ObjActual=NULL;
+                
             }
-            
+                
         }
+
         ActualizarIA(
             delta,
             &pila,
             &corazones,
             &pccorazones,
-            disparo
+            disparo,
+            lista
         );
         if (turnoActual == pc && estadoIA != IA_ESPERANDO &&estadoIA != IA_DECIDIENDO)
         {
@@ -1937,7 +2037,7 @@ int main(void)
                         bala->bala.ejeRotacion,
                         bala->bala.rotacion,
                         bala->bala.escala,
-                        WHITE
+                        bala->revelada ? WHITE : BLACK
                     );
                 }
 
@@ -2041,46 +2141,48 @@ int main(void)
     
     int i = 0;
 
-    while (i < pila.cantidad)
-    {
-        Bala *bala = ObtenerBala(&pila, i);
-
-        if (bala != NULL)
-        {
-            UnloadModel(bala->bala.modelo);
-        }
-
-        i++;
-    }
-    while (i < corazones.cantidad)
-    {
-        Bala *bala = ObtenerBala(&corazones, i);
-
-        if (bala != NULL)
-        {
-            UnloadModel(bala->bala.modelo);
-        }
-
-        i++;
-    }
-    while (i < pccorazones.cantidad)
-    {
-        Bala *bala = ObtenerBala(&pccorazones, i);
-
-        if (bala != NULL)
-        {
-            UnloadModel(bala->bala.modelo);
-        }
-
-        i++;
-    }
+    LiberarPila(&pila);
+    LiberarPila(&pccorazones);
+    LiberarPila(&corazones);
 
     limpiarModelos(&lista);
-    
+    UnloadMusicStream(atmosfera);   
     UnloadShader(spotlight);
     CloseWindow();
 
     return 0;
 
 }
+
+
+void ReasignarModelo(ListaObjetos *lista, const char *nombre, Model nuevoModelo)
+{
+    Objeto *objeto = ObtenerObjeto(lista, nombre);
+
+    if (objeto != NULL)
+    {
+        UnloadModel(modeloCara);
+
+        modeloCara = nuevoModelo;
+        objeto->modelo = nuevoModelo;
+    }
+}
+
+
+Objeto *ObtenerObjeto(ListaObjetos *lista, const char *nombre)
+{
+    while (lista != NULL)
+    {
+        if (lista->obj.nombre != NULL &&
+            strcmp(lista->obj.nombre, nombre) == 0)
+        {
+            return &lista->obj;
+        }
+
+        lista = lista->sig;
+    }
+
+    return NULL;
+}
+
 
