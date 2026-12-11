@@ -2037,9 +2037,11 @@ int main(void)
         {
             if (CantidadBalas(&pila)==0)
             {
+                
                 tiempoMensajeBalas=4.0;
                 LiberarPila(&pila);
                 InstanciarBala(&pila);
+                ContarBalas(&pila);
             }
             UpdateMusicStream(atmosfera);
             
@@ -2467,17 +2469,10 @@ int main(void)
                 
             EndMode3D();
 
-            if (tiempoMensajeInicio < 4.0f)
-                tiempoMensajeInicio += delta;
-                
-            if (tiempoMensajeInicio < 4.0f)
+            if (tiempoMensajeBalas > 0.0f)
             {
-                DrawText(
-                    "INICIO DE LA PARTIDA",
-                    470, 270,
-                    25,
-                    WHITE
-                );
+                tiempoMensajeBalas -= delta;
+
                 DrawRectangle(
                     350, 250,
                     580, 150,
