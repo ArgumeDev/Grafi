@@ -650,6 +650,7 @@ typedef struct
     Pieza pieza;
 } Objeto;
 
+
 Sound recarga;
 Sound shell;
 Sound patito;
@@ -1941,7 +1942,7 @@ int main(void)
             int luzambiental = GetShaderLocation(spotlight, "luzambiental");
 
             SetShaderValue(spotlight, luzambiental,
-                &luzcinematica, SHADER_UNIFORM_FLOAT);
+                &luzcinematica, SHADER_UNIFORM_FLOAT); //esto provoca que si se inicia el juego directamente desde el boton iniciar directo, tenga otra iluminacion, pero la verdad es que me gustaron las dos y no sabia con cual quedarme asique deje las dos, no es un bug
             UpdateMusicStream(pasos);
             UpdateMusicStream(fondo);
             UpdateMusicStream(ufollegando);
