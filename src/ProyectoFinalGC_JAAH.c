@@ -1825,6 +1825,26 @@ void ActualizarCinematica(Camera3D *camara, float delta)
     }
 }
 
+int menuPrincipal = 1;
+int cinematicaPausada = 0;
+
+void ReiniciarCinematica(Camera3D *camara)
+{
+
+    ya1 = false;
+    ya2 = false;
+    ya3 = false;
+    tiempoCinematica = 0.0f;
+    estadoCinematica = acercamiento;
+    cinematicaPausada = 0;
+
+    camara->position = inicioCamara;
+
+    camara->target = Vector3Add(
+        camara->position,
+        (Vector3){0.0f, 0.0f, -1.0f}
+    );
+}
 
 int main(void)
 {
@@ -1911,21 +1931,105 @@ int main(void)
     while (!WindowShouldClose())
     {
         float delta = GetFrameTime();
-        if (escenaprincipal == 0)
+        if (menuPrincipal == 1)
         {
-            float luzcinematica = 5.0f;
-            int luzambiental = GetShaderLocation(spotlight, "luzambiental");
-            SetShaderValue(spotlight, luzambiental, &luzcinematica , SHADER_UNIFORM_FLOAT);
-            ActualizarCinematica(&camara, delta);
+            if (IsKeyPressed(KEY_ONE))
+            {
+                menuPrincipal = 0;
+                escenaprincipal = 0;
+                ReiniciarCinematica(&camara);
+            }
+
+            if (IsKeyPressed(KEY_TWO))
+            {
+                menuPrincipal = 0;
+                escenaprincipal = 1;
+            }
 
             BeginDrawing();
+
+                ClearBackground((Color){10, 15, 45, 255});
+
+                DrawText("BUCKSHOT ROULETTE",
+                    GetScreenWidth()/2 - MeasureText("BUCKSHOT ROULETTE", 40)/2,
+                    120, 40, WHITE);
+
+                DrawText("1. Iniciar cinematicaa",
+                    GetScreenWidth()/2 - 180, 250, 22, WHITE);
+
+                DrawText("2.Jugar partida directa",
+                    GetScreenWidth()/2 - 180, 300, 22, WHITE);
+
+                DrawText("ESC - Salir",
+                    GetScreenWidth()/2 - 180, 350, 22, LIGHTGRAY);
+
+            EndDrawing();
+        }
+        else if (escenaprincipal == 0)
+        {
+            if (IsKeyPressed(KEY_P)){
+                cinematicaPausada = !cinematicaPausada;
+                if (cinematicaPausada)
+                {
+                    PauseMusicStream(pasos);
+                    PauseMusicStream(fondo);
+                    PauseMusicStream(ufollegando);
+                    PauseMusicStream(abdu);
+                }
+                else
+                {
+                    ResumeMusicStream(pasos);
+                    ResumeMusicStream(fondo);
+                    ResumeMusicStream(ufollegando);
+                    ResumeMusicStream(abdu);
+                }}
+            if (IsKeyPressed(KEY_R))
+                ReiniciarCinematica(&camara);
+
+            if (IsKeyPressed(KEY_Q))
+            {
+                menuPrincipal = 1;
+                cinematicaPausada = 0;
+            }
+
+            float luzcinematica = 5.0f;
+
+            int luzambiental = GetShaderLocation(spotlight, "luzambiental");
+
+            SetShaderValue(spotlight, luzambiental,
+                &luzcinematica, SHADER_UNIFORM_FLOAT);
+            UpdateMusicStream(pasos);
+            UpdateMusicStream(fondo);
+            UpdateMusicStream(ufollegando);
+            UpdateMusicStream(abdu);
+            if (!cinematicaPausada)
+                ActualizarCinematica(&camara, delta);
+
+            BeginDrawing();
+
                 ClearBackground((Color){10, 15, 45, 255});
 
                 BeginMode3D(camara);
 
                     DrawModel(casa, posicionCasa, 1.0f, WHITE);
                     DrawModel(ovni, posicionOvni, 1.0f, WHITE);
+
                 EndMode3D();
+
+                DrawText(
+                    cinematicaPausada ? "PAUSADO" : "REPRODUCIENDO",
+                    30, 25, 25,
+                   WHITE
+                );
+
+                DrawText("P. Pausar/Reanudar",
+                    30, GetScreenHeight() - 100, 20, WHITE);
+
+                DrawText("R. Reiniciar cinematica",
+                    30, GetScreenHeight() - 70, 20, WHITE);
+
+                DrawText("Q. Volver al menu",
+                    30, GetScreenHeight() - 40, 20, WHITE);
 
             EndDrawing();
         }
