@@ -650,14 +650,6 @@ typedef struct
     Pieza pieza;
 } Objeto;
 
-typedef struct
-{
-    Rectangle caja;
-    char *texto;
-    bool activo;
-    bool presionado;
-} Boton;
-
 Sound recarga;
 Sound shell;
 Sound patito;
@@ -975,52 +967,8 @@ void DibujarModelos(ListaObjetos *lista,Objeto seleccionado,Shader spotlight,int
     DibujarOjos(posCabeza, escalaCabeza);
 }
 
-Boton inicializarBoton(float x, float y, float ancho, float alto, char *texto)
-{
-    Boton boton = {0};
 
-    boton.caja = (Rectangle){ x, y, ancho, alto };
-    boton.texto = texto;
-    boton.activo = true;
-    boton.presionado = false;
 
-    return boton;
-}
-
-bool ActualizarBoton(Boton *boton)
-{
-    if (!boton->activo)
-        return false;
-
-    Vector2 mouse = GetMousePosition();
-
-    bool encima = CheckCollisionPointRec(mouse, boton->caja);
-
-    boton->presionado = encima && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
-
-    Color color = DARKGRAY;
-
-    if (encima)
-        color = GRAY;
-
-    if (boton->presionado)
-        color = LIGHTGRAY;
-
-    DrawRectangleRec(boton->caja, color);
-    DrawRectangleLinesEx(boton->caja, 2, WHITE);
-
-    int anchoTexto = MeasureText(boton->texto, 20);
-
-    DrawText(
-        boton->texto,
-        boton->caja.x + (boton->caja.width - anchoTexto) / 2,
-        boton->caja.y + (boton->caja.height - 20) / 2,
-        20,
-        WHITE
-    );
-
-    return boton->presionado;
-}
 
 
 int balasRojas = 0;
@@ -1923,11 +1871,7 @@ int main(void)
     int locInner = GetShaderLocation(spotlight, "innerCutoff");
     int locOuter = GetShaderLocation(spotlight, "outerCutoff");
     int locSeleccion = GetShaderLocation(spotlight, "colSeleccion");
-    Boton botonDisparar = inicializarBoton(
-    550, 600,
-    140, 60,
-    "DISPARAR"
-    );
+  
     while (!WindowShouldClose())
     {
         float delta = GetFrameTime();
@@ -2514,11 +2458,7 @@ int main(void)
                 else
                     DrawText("GANA EL JUGADOR", 20, 130, 25, GREEN);
             }
-
-            if (ActualizarBoton(&botonDisparar))
-            {
-                printf("BOTON PRESIONADO\n");
-            }            
+          
             if (seleccionado.activo)
             {
                 DrawText(
