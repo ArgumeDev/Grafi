@@ -12,8 +12,6 @@
 #define TOTAL_BALAS 8
 #define MAX_VIDA 3
 
-int escenaprincipal;
-escenaprincipal=0;
 float velocidadAnimacion = 30.0f;
 
 
@@ -666,6 +664,10 @@ Sound patito;
 Sound disparo;
 Sound risa;
 Sound lupa;
+Music ufollegando;
+Music abdu;
+Music pasos;
+Music fondo;
 
 
 Objeto seleccionado={0};
@@ -1654,16 +1656,195 @@ void DibujarResplandorCorazon(Vector3 posicion)
     );
 }
 void MensajeBalas();
+
+//////////////TODO LO PDE LA CINEMATICA
+//para animar la cinematica
+typedef enum {
+    acercamiento,
+    mirarovni,
+    abduccion,
+    end
+} EstadoCinematica;
+
+EstadoCinematica estadoCinematica = acercamiento;
+int escenaprincipal = 0;
+float tiempoCinematica = 0.0f;
+// Posiciones de la cámara
+Vector3 inicioCamara = {0.0f, 5.5f, 10.5f};
+Vector3 destinoCamara = {0.0f, 5.5f, -7.5f};
+
+// Posiciones de los modelos
+Vector3 posicionCasa = {0.0f, 5.0f, -15.0f};
+Vector3 posicionOvni = {0.0f, 25.0f, -12.0f};
+
+// Duraciones
+float duracionAvance = 30.0f;
+float duracionMirada = 15.0f;
+float duracionAbduccion = 10.0f;
+
+bool ya1,ya2,ya3=false;
+
+void ActualizarCinematica(Camera3D *camara, float delta)
+{
+    tiempoCinematica += delta;
+
+    float t;
+    switch (estadoCinematica)
+    {
+        case acercamiento:
+        {
+            if(!ya1){
+            PlayMusicStream(pasos);
+            PlayMusicStream(fondo);
+            ya1=true;
+            }
+            t = tiempoCinematica / duracionAvance;
+
+            if (t > 1.0f)
+                t = 1.0f;
+
+            t = SmoothStep(t);
+
+            camara->position = Vector3Lerp(
+                inicioCamara,
+                destinoCamara,
+                t
+            );
+
+            camara->target = Vector3Add(
+                camara->position,
+                (Vector3){0.0f, 0.0f, -1.0f}
+            );
+
+            if (tiempoCinematica >= duracionAvance)
+            {
+                tiempoCinematica = 0.0f;
+                estadoCinematica = mirarovni;
+            }
+
+            break;
+        }
+
+        case mirarovni:
+        {
+            if(!ya2){
+            StopMusicStream(pasos);
+            StopMusicStream(fondo);
+            PlayMusicStream(ufollegando);
+            ya2=true;
+            }
+            t = tiempoCinematica / duracionMirada;
+
+            if (t > 1.0f)
+                t = 1.0f;
+
+            t = SmoothStep(t);
+
+            Vector3 direccionInicial = {0.0f, 0.0f, -1.0f};
+
+            Vector3 direccionFinal = Vector3Normalize(
+                Vector3Subtract(
+                    posicionOvni,
+                    camara->position
+                )
+            );
+
+            Vector3 direccion = Vector3Normalize(
+                Vector3Lerp(
+                    direccionInicial,
+                    direccionFinal,
+                    t
+                )
+            );
+
+            camara->target = Vector3Add(
+                camara->position,
+                direccion
+            );
+
+            if (tiempoCinematica >= duracionMirada)
+            {
+                tiempoCinematica = 0.0f;
+                estadoCinematica = abduccion;
+            }
+
+            break;
+        }
+
+        case abduccion:
+        {
+            if(!ya3){
+            StopMusicStream(ufollegando);
+            PlayMusicStream(abdu);
+            ya3=true;
+            }
+
+            t = tiempoCinematica / duracionAbduccion;
+
+            if (t > 1.0f)
+                t = 1.0f;
+
+            t = SmoothStep(t);
+
+            Vector3 inicio = destinoCamara;
+            Vector3 destino = {0.0f, 14.0f, -10.0f};
+
+            camara->position = Vector3Lerp(
+                inicio,
+                destino,
+                t
+            );
+
+            // Mantener la mirada hacia el OVNI
+            Vector3 direccion = Vector3Normalize(
+                Vector3Subtract(
+                    posicionOvni,
+                    camara->position
+                )
+            );
+
+            camara->target = Vector3Add(
+                camara->position,
+                direccion
+            );
+
+            if (tiempoCinematica >= duracionAbduccion)
+            {
+                tiempoCinematica = 0.0f;
+                estadoCinematica = end;
+            }
+
+            break;
+        }
+
+        case end:
+        {
+            escenaprincipal = 1;
+            break;
+        }
+    }
+}
+
+
 int main(void)
 {
-    if (escenaprincipal=0){
+    
+    InitWindow(1280, 720, "buckshot roulete");
+    SetTargetFPS(60);
     InitAudioDevice();
+    Model ovni =LoadModel("assets/modelos/ovni.glb");
+    Model casa =LoadModel("assets/modelos/casa.glb");
+   
     recarga = LoadSound("assets/sonidos/recarga.wav");
     shell = LoadSound("assets/sonidos/shell.wav");
     patito = LoadSound("assets/sonidos/patitouwu.wav");
     disparo = LoadSound("assets/sonidos/disparo.wav");
     risa = LoadSound("assets/sonidos/risamalvada.wav");
     lupa = LoadSound("assets/sonidos/lupa.wav");
+    abdu= LoadMusicStream("assets/sonidos/abduccion.wav");
+    ufollegando = LoadMusicStream("assets/sonidos/ufollegando.wav");
+    pasos = LoadMusicStream("assets/sonidos/pasos.wav");
+    fondo = LoadMusicStream("assets/sonidos/grillos.wav");
 
     tiempoMensajeInicio=0.0f;
     float timer = 0.0f;
@@ -1671,8 +1852,6 @@ int main(void)
     Music atmosfera = LoadMusicStream("assets/sonidos/atmosfera.wav");
     PlayMusicStream(atmosfera);
     
-    InitWindow(1280, 720, "buckshot roulete");
-    SetTargetFPS(60);
     InicializarGrafo();
     ConstruirConexiones();
     InicializarSegmentos();
@@ -1711,6 +1890,10 @@ int main(void)
         "assets/spotlight.vs",
         "assets/spotlight.fs"
     );
+    for (int i = 0; i < casa.materialCount; i++)
+                        {
+                            casa.materials[i].shader = spotlight;
+                        }
     InicializarEscopetaIA(spotlight);
 
     int locLightPower = GetShaderLocation(spotlight, "lightPower");
@@ -1727,523 +1910,540 @@ int main(void)
     );
     while (!WindowShouldClose())
     {
-        if (CantidadBalas(&pila)==0)
-        {
-            tiempoMensajeBalas=4.0;
-            LiberarPila(&pila);
-            InstanciarBala(&pila);
-        }
-        UpdateMusicStream(atmosfera);
         float delta = GetFrameTime();
+        if (escenaprincipal == 0)
+        {
+            float luzcinematica = 5.0f;
+            int luzambiental = GetShaderLocation(spotlight, "luzambiental");
+            SetShaderValue(spotlight, luzambiental, &luzcinematica , SHADER_UNIFORM_FLOAT);
+            ActualizarCinematica(&camara, delta);
+
+            BeginDrawing();
+                ClearBackground((Color){10, 15, 45, 255});
+
+                BeginMode3D(camara);
+
+                    DrawModel(casa, posicionCasa, 1.0f, WHITE);
+                    DrawModel(ovni, posicionOvni, 1.0f, WHITE);
+                EndMode3D();
+
+            EndDrawing();
+        }
+        else if (escenaprincipal == 1)
+        {
+            if (CantidadBalas(&pila)==0)
+            {
+                tiempoMensajeBalas=4.0;
+                LiberarPila(&pila);
+                InstanciarBala(&pila);
+            }
+            UpdateMusicStream(atmosfera);
+            
+            
+            Vector2 mouse = GetMouseDelta();
+            MouseControl(&camara,delta,mouse);
         
-        Vector2 mouse = GetMouseDelta();
-        MouseControl(&camara,delta,mouse);
-       
-        //dibujar escena
-        BeginDrawing();
-            ClearBackground(BLACK);
+            //dibujar escena
+            BeginDrawing();
+                ClearBackground(BLACK);
 
-            BeginMode3D(camara);
-            //DibujarCara();   
+                BeginMode3D(camara);
+                //DibujarCara();   
 
-            // Actualizar potencia de luz
-            if (IsKeyDown(KEY_UP))
-                lightPower += 2.0f * delta;
+                // Actualizar potencia de luz
+                if (IsKeyDown(KEY_UP))
+                    lightPower += 2.0f * delta;
 
-            if (IsKeyDown(KEY_DOWN))
-                lightPower -= 2.0f * delta;
+                if (IsKeyDown(KEY_DOWN))
+                    lightPower -= 2.0f * delta;
 
-            if (lightPower < 0.0f)
-                lightPower = 0.0f;
+                if (lightPower < 0.0f)
+                    lightPower = 0.0f;
 
-            // Propiedades de iluminación
-            Vector3 lightPos = { 0.0f, 6.5f, 3.5f };
-            Vector3 lightDir = { 0.0f, -1.0f, 0.0f };
+                // Propiedades de iluminación
+                Vector3 lightPos = { 0.0f, 6.5f, 3.5f };
+                Vector3 lightDir = { 0.0f, -1.0f, 0.0f };
 
-            float innerCutoff = cosf(40.5f * DEG2RAD);
-            float outerCutoff = cosf(80.5f * DEG2RAD);
+                float innerCutoff = cosf(40.5f * DEG2RAD);
+                float outerCutoff = cosf(80.5f * DEG2RAD);
 
-            // Enviar datos al shader
-            SetShaderValue(spotlight, locLightPower, &lightPower, SHADER_UNIFORM_FLOAT);
-            SetShaderValue(spotlight, locLightPos, &lightPos, SHADER_UNIFORM_VEC3);
-            SetShaderValue(spotlight, locLightDir, &lightDir, SHADER_UNIFORM_VEC3);
-            SetShaderValue(spotlight, locInner, &innerCutoff, SHADER_UNIFORM_FLOAT);
-            SetShaderValue(spotlight, locOuter, &outerCutoff, SHADER_UNIFORM_FLOAT);
+                // Enviar datos al shader
+                SetShaderValue(spotlight, locLightPower, &lightPower, SHADER_UNIFORM_FLOAT);
+                SetShaderValue(spotlight, locLightPos, &lightPos, SHADER_UNIFORM_VEC3);
+                SetShaderValue(spotlight, locLightDir, &lightDir, SHADER_UNIFORM_VEC3);
+                SetShaderValue(spotlight, locInner, &innerCutoff, SHADER_UNIFORM_FLOAT);
+                SetShaderValue(spotlight, locOuter, &outerCutoff, SHADER_UNIFORM_FLOAT);
 
-            // Asignar shader a los modelos
-            AplicarShader(lista, spotlight);
+                // Asignar shader a los modelos
+                AplicarShader(lista, spotlight);
 
-            int i = 0;
+                int i = 0;
 
-            while (i < pila.cantidad)
-            {
-                Bala *bala = ObtenerBala(&pila, i);
-                if (bala != NULL)
+                while (i < pila.cantidad)
                 {
-                    for (int j = 0; j < bala->bala.modelo.materialCount; j++)
+                    Bala *bala = ObtenerBala(&pila, i);
+                    if (bala != NULL)
                     {
-                        bala->bala.modelo.materials[j].shader = spotlight;
+                        for (int j = 0; j < bala->bala.modelo.materialCount; j++)
+                        {
+                            bala->bala.modelo.materials[j].shader = spotlight;
+                        }
                     }
+
+                    i++;
+                }
+                i = 0;
+                while (i < 3)
+                {
+                    Bala *cora = ObtenerBala(&corazones, i);
+                    if (cora != NULL)
+                    {
+                        for (int j = 0; j < cora->bala.modelo.materialCount; j++)
+                        {
+                            cora->bala.modelo.materials[j].shader = spotlight;
+                        }
+                    }
+
+                    i++;
                 }
 
-                i++;
-            }
-            i = 0;
-            while (i < 3)
-            {
-                Bala *cora = ObtenerBala(&corazones, i);
-                if (cora != NULL)
-                {
-                    for (int j = 0; j < cora->bala.modelo.materialCount; j++)
-                    {
-                        cora->bala.modelo.materials[j].shader = spotlight;
-                    }
-                }
-
-                i++;
-            }
-
-            // Detectar objeto seleccionado
-            sele= DetectarColision(&camara, lista);
-            if (sele.nombre != NULL && ((!ObjActual && strcmp(sele.nombre, "cara") != 0) || (ObjActual && strcmp(sele.nombre, "cara") == 0)))
-            {
-                seleccionado = sele;
-            }
-            else
-            {
-                // Con un objeto en la mano, solo permitimos iluminar el botón
-                if (sele.activo &&
-                    (strcmp(sele.nombre, "botondisparo") == 0 || strcmp(sele.nombre, "cara"))  )
+                // Detectar objeto seleccionado
+                sele= DetectarColision(&camara, lista);
+                if (sele.nombre != NULL && ((!ObjActual && strcmp(sele.nombre, "cara") != 0) || (ObjActual && strcmp(sele.nombre, "cara") == 0)))
                 {
                     seleccionado = sele;
                 }
                 else
                 {
-                    seleccionado = (Objeto){0};
-                }
-            }
-            
-            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&  turnoActual == jugador)
-            {
-                if (ObjActual == NULL)
-                {
-                    if (seleccionado.activo && seleccionado.nombre != NULL && strcmp(seleccionado.nombre, "escopeta") == 0 && !animando && !escopetaEnMano)
+                    // Con un objeto en la mano, solo permitimos iluminar el botón
+                    if (sele.activo &&
+                        (strcmp(sele.nombre, "botondisparo") == 0 || strcmp(sele.nombre, "cara"))  )
                     {
-                        ObjActual = malloc(sizeof(Objeto));
-
-                        if (ObjActual != NULL)
+                        seleccionado = sele;
+                    }
+                    else
+                    {
+                        seleccionado = (Objeto){0};
+                    }
+                }
+                
+                if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&  turnoActual == jugador)
+                {
+                    if (ObjActual == NULL)
+                    {
+                        if (seleccionado.activo && seleccionado.nombre != NULL && strcmp(seleccionado.nombre, "escopeta") == 0 && !animando && !escopetaEnMano)
                         {
-                            *ObjActual = seleccionado;
-                            disparoProcesado = false;
-                            escopetaEnMano = true;
-                            agarrandoEscopeta = true;
+                            ObjActual = malloc(sizeof(Objeto));
+
+                            if (ObjActual != NULL)
+                            {
+                                *ObjActual = seleccionado;
+                                disparoProcesado = false;
+                                escopetaEnMano = true;
+                                agarrandoEscopeta = true;
+                                animando = true;
+                                tiempoanimacion = 0.0f;
+                            }
+                        }
+                        if (seleccionado.activo && seleccionado.nombre != NULL && strcmp(seleccionado.nombre, "lupa") == 0 && !animando && !escopetaEnMano)
+                        {
+                            PlaySound(lupa);
+                            Bala *bala = ObtenerBala(&pila, 0);
+                            if (bala != NULL) bala->revelada = true;
+
+                            // Modificar el objeto real de la lista, no la copia
+                            Objeto *lupaObj = ObtenerObjeto(lista, "lupa");
+                            if (lupaObj != NULL && lupaObj->activo)
+                            {
+                                lupaObj->activo = false;
+                        
+                                
+                                UnloadModel(lupaObj->modelo);
+                                lupaObj->modelo = (Model){0}; 
+                            }
+                        }
+                    }
+
+                    if (sele.activo && sele.nombre != NULL && strcmp(sele.nombre, "botondisparo") == 0 && !agarrandoEscopeta)
+                    {
+                        PlaySound(patito);
+                            if(escopetaEnMano)
+                        {
+                            apuntandopropio = true;
                             animando = true;
                             tiempoanimacion = 0.0f;
                         }
                     }
-                    if (seleccionado.activo && seleccionado.nombre != NULL && strcmp(seleccionado.nombre, "lupa") == 0 && !animando && !escopetaEnMano)
+                    if (sele.activo && sele.nombre != NULL && strcmp(sele.nombre, "cara") == 0 && escopetaEnMano && !agarrandoEscopeta)
                     {
-                        PlaySound(lupa);
-                        Bala *bala = ObtenerBala(&pila, 0);
-                        if (bala != NULL) bala->revelada = true;
-
-                        // Modificar el objeto real de la lista, no la copia
-                        Objeto *lupaObj = ObtenerObjeto(lista, "lupa");
-                        if (lupaObj != NULL && lupaObj->activo)
-                        {
-                            lupaObj->activo = false;
-                     
-                            
-                            UnloadModel(lupaObj->modelo);
-                            lupaObj->modelo = (Model){0}; 
-                        }
-                    }
-                }
-
-                if (sele.activo && sele.nombre != NULL && strcmp(sele.nombre, "botondisparo") == 0 && !agarrandoEscopeta)
-                {
-                    PlaySound(patito);
-                        if(escopetaEnMano)
-                    {
-                        apuntandopropio = true;
+                        agarrandoEscopeta = false;
+                        apuntandocara = true;
                         animando = true;
                         tiempoanimacion = 0.0f;
                     }
                 }
-                if (sele.activo && sele.nombre != NULL && strcmp(sele.nombre, "cara") == 0 && escopetaEnMano && !agarrandoEscopeta)
+            int des;  
+            bool ya=false;  
+            // ANIMACIÓN DE RECOGER ESCOPETA
+            if (agarrandoEscopeta)
+            {
+                if (!ya) {PlaySound(recarga); ya=true;}
+                tiempoanimacion += delta;
+
+                float t = tiempoanimacion / duracionAgarrar;
+
+                if (t > 1.0f)
+                    t = 1.0f;
+
+                t = SmoothStep(t);
+
+                ObjActual->rotacion = Lerp(0.0f, 90.0f, t);
+
+                posicionActual = Vector3Lerp(
+                    posicionInicialEscopeta,
+                    posicionNormalEscopeta,
+                    t
+                );
+
+                if (tiempoanimacion >= duracionAgarrar)
                 {
+                    animando=false;
+                    tiempoanimacion = duracionAgarrar;
                     agarrandoEscopeta = false;
-                    apuntandocara = true;
-                    animando = true;
-                    tiempoanimacion = 0.0f;
+                    seleccionado.rotacion = 90.0f;
                 }
             }
-        int des;  
-        bool ya=false;  
-        // ANIMACIÓN DE RECOGER ESCOPETA
-        if (agarrandoEscopeta)
-        {
-            if (!ya) {PlaySound(recarga); ya=true;}
-            tiempoanimacion += delta;
 
-            float t = tiempoanimacion / duracionAgarrar;
-
-            if (t > 1.0f)
-                t = 1.0f;
-
-            t = SmoothStep(t);
-
-            ObjActual->rotacion = Lerp(0.0f, 90.0f, t);
-
-            posicionActual = Vector3Lerp(
-                posicionInicialEscopeta,
-                posicionNormalEscopeta,
-                t
-            );
-
-            if (tiempoanimacion >= duracionAgarrar)
+            else if (apuntandocara)
             {
-                animando=false;
-                tiempoanimacion = duracionAgarrar;
-                agarrandoEscopeta = false;
-                seleccionado.rotacion = 90.0f;
-            }
-        }
+                jugadorDisparoPropio = false;
+                escopetaEnMano=false;
+                tiempoanimacion += delta;
 
-        else if (apuntandocara)
-        {
-            jugadorDisparoPropio = false;
-            escopetaEnMano=false;
-            tiempoanimacion += delta;
+                float t = tiempoanimacion / duracionApuntarcara;
 
-            float t = tiempoanimacion / duracionApuntarcara;
+                if (t > 1.0f)
+                    t = 1.0f;
 
-            if (t > 1.0f)
-                t = 1.0f;
+                t = SmoothStep(t);
 
-            t = SmoothStep(t);
+                posicionActual = Vector3Lerp(
+                    posicionNormalEscopeta,
+                    posicionApuntarCara,
+                    t
+                );
 
-            posicionActual = Vector3Lerp(
-                posicionNormalEscopeta,
-                posicionApuntarCara,
-                t
-            );
+                ObjActual->rotacion = Lerp(90.0f, 90.0f, t);
 
-            ObjActual->rotacion = Lerp(90.0f, 90.0f, t);
-
-            if (tiempoanimacion >= duracionApuntarcara)
-            {
-                DisparoEscena=true;
-                animando=false;
-                tiempoanimacion = duracionApuntarcara;
-                apuntandocara = false;
-            }
-
-
-        }
-
-        // ANIMACIÓN DE APUNTARSE A SÍ MISMO
-        else if (apuntandopropio)
-        {
-            jugadorDisparoPropio = true;
-            escopetaEnMano=false;
-            tiempoanimacion+= delta;
-
-            float t = tiempoanimacion / duracionApuntarPropio;
-
-            if (t > 1.0f)
-                t = 1.0f;
-
-            t = SmoothStep(t);
-
-            posicionActual = Vector3Lerp(
-                posicionNormalEscopeta,
-                posicionApuntarPropio,
-                t
-            );
-
-            ObjActual->rotacion = Lerp(
-                90.0f,
-                190.0f,
-                t
-            );
-
-            if (tiempoanimacion > duracionApuntarPropio)
-            {   
-                animando=false;
-                DisparoEscena=true;
-                escopetaEnMano  = false;
-                apuntandopropio = false;
-                tiempoanimacion = duracionApuntarPropio;
-            }
-        
-        }
-
-        DibujarModelos(lista, seleccionado, spotlight, locSeleccion,&corazones);
-
-        Vector3 rotar = {0.0f, 1.0f, 0.0f};
-        if (escopetaEnMano) rotar= (Vector3){0.0f, 1.0f, 0.0f};    
-
-        if (apuntandopropio) rotar= (Vector3){1.0f, 1.0f, 0.0f};    
-
-        if (apuntandocara) rotar = (Vector3){0.0f, 1.0f, 0.0f};    
-                
-        if (ObjActual)
-        DrawModelEx(
-                ObjActual->modelo,
-                posicionActual,
-                rotar,
-            ObjActual->rotacion,
-                escalaEscopetaMano,
-                WHITE
-            );
-
-        if (DisparoEscena && !disparoProcesado )
-        {
-            timer += GetFrameTime();
-            if (timer >= 1.0f)
-            {
-                
-                Bala *bala = pop(&pila);
-                PlaySound(shell);
-                if (bala != NULL)
+                if (tiempoanimacion >= duracionApuntarcara)
                 {
-                    if (strcmp(bala->bala.nombre, "bala roja") == 0)
+                    DisparoEscena=true;
+                    animando=false;
+                    tiempoanimacion = duracionApuntarcara;
+                    apuntandocara = false;
+                }
+
+
+            }
+
+            // ANIMACIÓN DE APUNTARSE A SÍ MISMO
+            else if (apuntandopropio)
+            {
+                jugadorDisparoPropio = true;
+                escopetaEnMano=false;
+                tiempoanimacion+= delta;
+
+                float t = tiempoanimacion / duracionApuntarPropio;
+
+                if (t > 1.0f)
+                    t = 1.0f;
+
+                t = SmoothStep(t);
+
+                posicionActual = Vector3Lerp(
+                    posicionNormalEscopeta,
+                    posicionApuntarPropio,
+                    t
+                );
+
+                ObjActual->rotacion = Lerp(
+                    90.0f,
+                    190.0f,
+                    t
+                );
+
+                if (tiempoanimacion > duracionApuntarPropio)
+                {   
+                    animando=false;
+                    DisparoEscena=true;
+                    escopetaEnMano  = false;
+                    apuntandopropio = false;
+                    tiempoanimacion = duracionApuntarPropio;
+                }
+            
+            }
+
+            DibujarModelos(lista, seleccionado, spotlight, locSeleccion,&corazones);
+
+            Vector3 rotar = {0.0f, 1.0f, 0.0f};
+            if (escopetaEnMano) rotar= (Vector3){0.0f, 1.0f, 0.0f};    
+
+            if (apuntandopropio) rotar= (Vector3){1.0f, 1.0f, 0.0f};    
+
+            if (apuntandocara) rotar = (Vector3){0.0f, 1.0f, 0.0f};    
+                    
+            if (ObjActual)
+            DrawModelEx(
+                    ObjActual->modelo,
+                    posicionActual,
+                    rotar,
+                ObjActual->rotacion,
+                    escalaEscopetaMano,
+                    WHITE
+                );
+
+            if (DisparoEscena && !disparoProcesado )
+            {
+                timer += GetFrameTime();
+                if (timer >= 1.0f)
+                {
+                    
+                    Bala *bala = pop(&pila);
+                    PlaySound(shell);
+                    if (bala != NULL)
                     {
-                        PlaySound(disparo);
-                        if (jugadorDisparoPropio)
+                        if (strcmp(bala->bala.nombre, "bala roja") == 0)
                         {
-                            CaraFeliz();
-                            
-                            PlaySound(risa);
-                            Bala *corazon =pop(&corazones);
-                            if (corazon != NULL)
+                            PlaySound(disparo);
+                            if (jugadorDisparoPropio)
+                            {
+                                CaraFeliz();
+                                
+                                PlaySound(risa);
+                                Bala *corazon =pop(&corazones);
+                                if (corazon != NULL)
+                                    {
+                                        UnloadModel(corazon->bala.modelo);
+                                        free(corazon);
+                                    }
+                            }
+                            else {
+                                CaraEnojada();
+                                Bala *corazon =pop(&pccorazones);
+                                if (corazon != NULL)
                                 {
                                     UnloadModel(corazon->bala.modelo);
                                     free(corazon);
                                 }
-                        }
-                        else {
-                            CaraEnojada();
-                            Bala *corazon =pop(&pccorazones);
-                            if (corazon != NULL)
-                            {
-                                UnloadModel(corazon->bala.modelo);
-                                free(corazon);
+                            
                             }
-                        
-                        }
-                        CambiarTurno();
-                    }
-                    else
-                    {
-                        if (!jugadorDisparoPropio)
-                        {
-                            CaraFeliz();
                             CambiarTurno();
                         }
-                        else CaraTriste();
+                        else
+                        {
+                            if (!jugadorDisparoPropio)
+                            {
+                                CaraFeliz();
+                                CambiarTurno();
+                            }
+                            else CaraTriste();
 
+                        }
+
+                        UnloadModel(bala->bala.modelo);
+                        free(bala);
+
+                        
+                        
                     }
 
-                    UnloadModel(bala->bala.modelo);
-                    free(bala);
-
+                    RevisarVictoria(&corazones, &pccorazones);
                     
+                    DisparoEscena = false;
+                    disparoProcesado = true;
+                    free(ObjActual);
+                    ObjActual = NULL;
+                    timer = 0.0f;
                     
                 }
+                Model nuevomodelo = CrearModeloCara();
+                ReasignarModelo(lista, "cara", nuevomodelo);   
+            }
 
-                RevisarVictoria(&corazones, &pccorazones);
+            ActualizarIA(
+                delta,
+                &pila,
+                &corazones,
+                &pccorazones,
+                lista
+            );
+            if (turnoActual == pc && estadoIA != IA_ESPERANDO &&estadoIA != IA_DECIDIENDO)
+            {
+                DrawModelEx(
+                    modeloEscopetaIA,
+                    posicionActualIA,
+                    (Vector3){0.0f, 1.0f, 0.0f},
+                    rotacionIA,
+                    escalaEscopetaMano,
+                    WHITE
+                );
+            }
+                float sinSeleccion[4] = {1.0f, 0.85f, 0.0f, 0.0f};
+                SetShaderValue(
+                    spotlight,
+                    locSeleccion,
+                    sinSeleccion,
+                    SHADER_UNIFORM_VEC4
+                );
+
+                // Dibujar balas
+                i=0;
+                while (i < pila.cantidad)
+                {
+                    Bala *bala = ObtenerBala(&pila, i);
+
+                    if (bala != NULL)
+                    {
+                        DrawModelEx(
+                            bala->bala.modelo,
+                            bala->bala.posicion,
+                            bala->bala.ejeRotacion,
+                            bala->bala.rotacion,
+                            bala->bala.escala,
+                            bala->revelada ? WHITE : BLACK
+                        );
+                    }
+
+                    i++;
+                }
+                i=0;
+
+                while (i < corazones.cantidad)
+                {
+                    Bala *corazon = ObtenerBala(&corazones, i);
+
+                    if (corazon != NULL)
+                    {
+                        DibujarResplandorCorazon(corazon->bala.posicion);
+                        DrawModelEx(
+                            corazon->bala.modelo,
+                            corazon->bala.posicion,
+                            corazon->bala.ejeRotacion,
+                            corazon->bala.rotacion,
+                            corazon->bala.escala,
+                            WHITE
+                        );
+                    }
+
+                    i++;
+                }
+                i=0;
+                while (i < pccorazones.cantidad)
+                {
+                    Bala *corazon = ObtenerBala(&pccorazones, i);
+
+                    if (corazon != NULL)
+                    {
+                        DrawBoundingBox(corazon->bala.caja, RED);
+
+                        DrawModelEx(
+                            corazon->bala.modelo,
+                            corazon->bala.posicion,
+                            corazon->bala.ejeRotacion,
+                            corazon->bala.rotacion,
+                            corazon->bala.escala,
+                            WHITE
+                        );
+                    }
+
+                    i++;
+                }
+
+                DrawSphere(lightPos, 0.15f, YELLOW);
                 
-                DisparoEscena = false;
-                disparoProcesado = true;
-                free(ObjActual);
-                ObjActual = NULL;
-                timer = 0.0f;
+            EndMode3D();
+
+            if (tiempoMensajeInicio < 4.0f)
+                tiempoMensajeInicio += delta;
                 
-            }
-            Model nuevomodelo = CrearModeloCara();
-            ReasignarModelo(lista, "cara", nuevomodelo);   
-        }
-
-        ActualizarIA(
-            delta,
-            &pila,
-            &corazones,
-            &pccorazones,
-            lista
-        );
-        if (turnoActual == pc && estadoIA != IA_ESPERANDO &&estadoIA != IA_DECIDIENDO)
-        {
-            DrawModelEx(
-                modeloEscopetaIA,
-                posicionActualIA,
-                (Vector3){0.0f, 1.0f, 0.0f},
-                rotacionIA,
-                escalaEscopetaMano,
-                WHITE
-            );
-        }
-            float sinSeleccion[4] = {1.0f, 0.85f, 0.0f, 0.0f};
-            SetShaderValue(
-                spotlight,
-                locSeleccion,
-                sinSeleccion,
-                SHADER_UNIFORM_VEC4
-            );
-
-            // Dibujar balas
-            i=0;
-            while (i < pila.cantidad)
+            if (tiempoMensajeInicio < 4.0f)
             {
-                Bala *bala = ObtenerBala(&pila, i);
+                DrawText(
+                    "INICIO DE LA PARTIDA",
+                    470, 270,
+                    25,
+                    WHITE
+                );
+                DrawRectangle(
+                    350, 250,
+                    580, 150,
+                    (Color){0, 0, 0, 220}
+                );
 
-                if (bala != NULL)
-                {
-                    DrawModelEx(
-                        bala->bala.modelo,
-                        bala->bala.posicion,
-                        bala->bala.ejeRotacion,
-                        bala->bala.rotacion,
-                        bala->bala.escala,
-                        bala->revelada ? WHITE : BLACK
-                    );
-                }
-
-                i++;
+                MensajeBalas();
             }
-            i=0;
 
-            while (i < corazones.cantidad)
+            if (tiempoMensajeBalas < 0.0f)
+                tiempoMensajeBalas -= delta;
+
+            if (tiempoMensajeBalas > 0.0f)
             {
-                Bala *corazon = ObtenerBala(&corazones, i);
+                DrawRectangle(
+                    350, 250,
+                    580, 150,
+                    (Color){0, 0, 0, 220}
+                );
 
-                if (corazon != NULL)
-                {
-                    DibujarResplandorCorazon(corazon->bala.posicion);
-                    DrawModelEx(
-                        corazon->bala.modelo,
-                        corazon->bala.posicion,
-                        corazon->bala.ejeRotacion,
-                        corazon->bala.rotacion,
-                        corazon->bala.escala,
-                        WHITE
-                    );
-                }
-
-                i++;
+                MensajeBalas();
             }
-            i=0;
-            while (i < pccorazones.cantidad)
-            {
-                Bala *corazon = ObtenerBala(&pccorazones, i);
-
-                if (corazon != NULL)
-                {
-                    DrawBoundingBox(corazon->bala.caja, RED);
-
-                    DrawModelEx(
-                        corazon->bala.modelo,
-                        corazon->bala.posicion,
-                        corazon->bala.ejeRotacion,
-                        corazon->bala.rotacion,
-                        corazon->bala.escala,
-                        WHITE
-                    );
-                }
-
-                i++;
-            }
-
-            DrawSphere(lightPos, 0.15f, YELLOW);
             
-        EndMode3D();
 
-        if (tiempoMensajeInicio < 4.0f)
-            tiempoMensajeInicio += delta;
-            
-        if (tiempoMensajeInicio < 4.0f)
-        {
-            DrawText(
-                "INICIO DE LA PARTIDA",
-                470, 270,
-                25,
-                WHITE
-            );
-            DrawRectangle(
-                350, 250,
-                580, 150,
-                (Color){0, 0, 0, 220}
-            );
-
-            MensajeBalas();
-        }
-
-        if (tiempoMensajeBalas < 0.0f)
-            tiempoMensajeBalas -= delta;
-
-        if (tiempoMensajeBalas > 0.0f)
-        {
-            DrawRectangle(
-                350, 250,
-                580, 150,
-                (Color){0, 0, 0, 220}
-            );
-
-            MensajeBalas();
-        }
-        
-
-        if (turnoActual == jugador)
-        {
-            DrawText("TURNO: JUGADOR", 20, 90, 25, GREEN);
-        }
-        else if (turnoActual == pc)
-        {
-            DrawText("TURNO: COMPUTADORA", 20, 90, 25, RED);
-        }
-        else
-        {
-            DrawText("FIN DEL JUEGO", 20, 90, 30, YELLOW);
-
-            if (corazones.cantidad <= 0)
-                DrawText("GANA LA COMPUTADORA", 20, 130, 25, RED);
+            if (turnoActual == jugador)
+            {
+                DrawText("TURNO: JUGADOR", 20, 90, 25, GREEN);
+            }
+            else if (turnoActual == pc)
+            {
+                DrawText("TURNO: COMPUTADORA", 20, 90, 25, RED);
+            }
             else
-                DrawText("GANA EL JUGADOR", 20, 130, 25, GREEN);
-        }
+            {
+                DrawText("FIN DEL JUEGO", 20, 90, 30, YELLOW);
 
-        if (ActualizarBoton(&botonDisparar))
-        {
-            printf("BOTON PRESIONADO\n");
-        }            
-        if (seleccionado.activo)
-        {
-            DrawText(
-            
-                TextFormat("Objeto: %s", seleccionado.nombre),
-                20, 50,
-                25,
-                YELLOW
-            );
-        }
-        
-            
-        int centroX = GetScreenWidth() / 2;
-        int centroY = GetScreenHeight() / 2;
+                if (corazones.cantidad <= 0)
+                    DrawText("GANA LA COMPUTADORA", 20, 130, 25, RED);
+                else
+                    DrawText("GANA EL JUGADOR", 20, 130, 25, GREEN);
+            }
 
-        // Circulo exterior
-        DrawCircleLines(centroX, centroY, 3, WHITE);
-
-
-        DrawFPS(10, 10);
-
-    EndDrawing();
-    }
+            if (ActualizarBoton(&botonDisparar))
+            {
+                printf("BOTON PRESIONADO\n");
+            }            
+            if (seleccionado.activo)
+            {
+                DrawText(
                 
-        
-    
-    int i = 0;
+                    TextFormat("Objeto: %s", seleccionado.nombre),
+                    20, 50,
+                    25,
+                    YELLOW
+                );
+            }
+            
+                
+            int centroX = GetScreenWidth() / 2;
+            int centroY = GetScreenHeight() / 2;
 
+            // Circulo exterior
+            DrawCircleLines(centroX, centroY, 3, WHITE);
+
+
+            DrawFPS(10, 10);
+
+        EndDrawing();
+        }
+    }           
     LiberarPila(&pila);
     LiberarPila(&pccorazones);
     LiberarPila(&corazones);
@@ -2255,7 +2455,7 @@ int main(void)
 
     return 0;
 
-}}
+}
 
 
 void ReasignarModelo(ListaObjetos *lista, const char *nombre, Model nuevoModelo)

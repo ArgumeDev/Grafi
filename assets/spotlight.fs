@@ -14,7 +14,7 @@ uniform vec3 lightDir;
 uniform float innerCutoff;
 uniform float outerCutoff;
 uniform float lightPower;
-
+uniform float luzambiental;
 uniform vec4 colSeleccion;
 
 out vec4 finalColor;
@@ -53,7 +53,7 @@ void main()
                      * fragColor;
 
     // Iluminación
-    vec3 ambient = vec3(0.06, 0.09, 0.18);
+    vec3 ambient = vec3(0.06, 0.09, 0.18)*luzambiental;
     vec3 luzAzul = vec3(0.65, 0.78, 1.0);
 
     vec3 lighting = ambient +
