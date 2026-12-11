@@ -53,10 +53,11 @@ void main()
                      * fragColor;
 
     // Iluminación
-    vec3 ambient = vec3(0.1);
+    vec3 ambient = vec3(0.06, 0.09, 0.18);
+    vec3 luzAzul = vec3(0.65, 0.78, 1.0);
 
     vec3 lighting = ambient +
-                    lightPower * diffuse * intensity * attenuation;
+                luzAzul * lightPower * diffuse * intensity * attenuation;
 
     // Color final iluminado
     vec3 color = objectColor.rgb * lighting;

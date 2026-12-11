@@ -11,6 +11,9 @@
 #define TOTAL_PUNTOS 108
 #define TOTAL_BALAS 8
 #define MAX_VIDA 3
+
+int escenaprincipal;
+escenaprincipal=0;
 float velocidadAnimacion = 30.0f;
 
 
@@ -58,17 +61,6 @@ bool iaDisparoProcesado = false;
 
 float centroMesaZ = 0.0f;
 
-#include "raylib.h"
-#include "raymath.h"
-#include <stdlib.h>
-
-#define TOTAL_PUNTOS 108
-
-#include "raylib.h"
-#include "raymath.h"
-#include <stdlib.h>
-
-#define TOTAL_PUNTOS 108
 
 const float carita[TOTAL_PUNTOS][4] = {
     // x         y          z          w (0: piel, 1: ojo izq, 2: ojo der, 3: boca, 4: cejas)
@@ -496,7 +488,7 @@ void ActualizarModeloCara(void)
     UpdateMeshBuffer(*mesh, 2, mesh->normals, mesh->vertexCount * 3 * sizeof(float), 0);
 }
 
-void DibujarOjos(Vector3 posicionCabeza, float escala, Vector2 mirarHacia)
+void DibujarOjos(Vector3 posicionCabeza, float escala)
 {
     Vector3 centroOjoIzq = {
         (grafo[56].x + grafo[57].x) * 0.5f,
@@ -512,23 +504,16 @@ void DibujarOjos(Vector3 posicionCabeza, float escala, Vector2 mirarHacia)
 
     Vector3 ojos[2] = { centroOjoIzq, centroOjoDer };
 
-    float lookX = Clamp(mirarHacia.x, -1.0f, 1.0f) * 0.025f;
-    float lookY = Clamp(mirarHacia.y, -1.0f, 1.0f) * 0.020f;
 
     for (int i = 0; i < 2; i++)
     {
         Vector3 posGlobo = Vector3Add(posicionCabeza, Vector3Scale(ojos[i], escala));
 
-        // 1. Esclerótica (globo blanco)
-        DrawSphere(posGlobo, 0.068f * escala, (Color){245, 245, 248, 255});
+        // Esclerótica (globo blanco)
+        DrawSphere(posGlobo, 0.168f * escala, BLACK);
+        // Iris
+        DrawSphere((Vector3){-0.23f+(.51*i), 5.61f, 0.5f}, 0.034f * escala, WHITE);
 
-        // 2. Iris
-        Vector3 offsetIris = { lookX * escala, lookY * escala, 0.052f * escala };
-        DrawSphere(Vector3Add(posGlobo, offsetIris), 0.034f * escala, (Color){255, 220, 220, 255});
-
-        // 3. Pupila
-        Vector3 offsetPupila = { lookX * 1.15f * escala, lookY * 1.15f * escala, 0.068f * escala };
-        DrawSphere(Vector3Add(posGlobo, offsetPupila), 0.018f * escala, BLACK);
     }
 }
 
@@ -674,6 +659,13 @@ typedef struct
     bool activo;
     bool presionado;
 } Boton;
+
+Sound recarga;
+Sound shell;
+Sound patito;
+Sound disparo;
+Sound risa;
+Sound lupa;
 
 
 Objeto seleccionado={0};
@@ -899,10 +891,13 @@ Vector3 ReflejarPosicionIA(Vector3 posicion)
     return posicion;
 }
 
-void InicializarEscopetaIA(void)
+void InicializarEscopetaIA(Shader spotlight)
 {
-    modeloEscopetaIA = LoadModel("escopeta.glb");
-
+    modeloEscopetaIA = LoadModel("assets/modelos/escopeta.glb");
+    for (int j = 0; j < modeloEscopetaIA.materialCount; j++)
+                    {
+                       modeloEscopetaIA.materials[j].shader = spotlight;
+                    }
     posicionNormalIA = ReflejarPosicionIA(
         posicionNormalEscopeta
     );
@@ -923,7 +918,7 @@ float SmoothStep(float t)
     return t * t * (3.0f - 2.0f * t);
 }
 
-void DibujarModelos(ListaObjetos *lista,Objeto seleccionado,Shader spotlight,int locSeleccion
+void DibujarModelos(ListaObjetos *lista,Objeto seleccionado,Shader spotlight,int locSeleccion,PilaBalas *corazones
 )
 {
     float colorSeleccion[4];
@@ -951,7 +946,7 @@ void DibujarModelos(ListaObjetos *lista,Objeto seleccionado,Shader spotlight,int
             SHADER_UNIFORM_VEC4
         );
         
-        if(strcmp(objeto.nombre, "cara")!=0)
+        if(strcmp(objeto.nombre, "cara")!=0) 
         DrawModelEx(
             objeto.modelo,
             objeto.posicion,
@@ -960,21 +955,22 @@ void DibujarModelos(ListaObjetos *lista,Objeto seleccionado,Shader spotlight,int
             objeto.escala,
             WHITE
         );
-        else DrawModelEx(
+        else if(!PilaVacia(corazones)){
+        DrawModelEx(
             objeto.modelo,
             objeto.posicion,
             objeto.ejeRotacion,
             objeto.rotacion,
             objeto.escala,
-            GRAY
-        );
+            GREEN
+        );}
 
         lista = lista->sig;
     }
     Vector3 posCabeza = { 0.0f, 5.5f, 0.0f }; // La misma posición donde dibujas modeloCara
     float escalaCabeza = 1.0f;
 
-    DibujarOjos(posCabeza, escalaCabeza, (Vector2){ 0.0f, 0.0f }); // (0,0) mira al frente
+    DibujarOjos(posCabeza, escalaCabeza);
 }
 
 Boton inicializarBoton(float x, float y, float ancho, float alto, char *texto)
@@ -1029,13 +1025,15 @@ int balasRojas = 0;
 int balasAzules = 0;
 
 float tiempoMensajeInicio = 0.0f;
+float tiempoMensajeBalas = 0.0f;
+
 //void dibujarBotones (
 void InstanciarBala(PilaBalas *pila) {
     int NumBalas = 1 + rand() % TOTAL_BALAS;; // Generar un número aleatorio entre 1 y 8
     int tipoBala = rand() % 2; // 0 para bala roja, 1 para bala azul
     if (tipoBala == 0) {
             Objeto Balaobj = {0};
-            Balaobj.modelo = LoadModel("balaRoja.glb");
+            Balaobj.modelo = LoadModel("assets/modelos/balaRoja.glb");
             Balaobj.posicion = (Vector3){ 0.3*0, 3.1f, 0.5f };
             Balaobj.ejeRotacion = (Vector3){ 0, 1, 0 };
             Balaobj.rotacion = 0.0f;
@@ -1044,7 +1042,7 @@ void InstanciarBala(PilaBalas *pila) {
             Balaobj.caja = TransformarBoundingBox(GetModelBoundingBox(Balaobj.modelo), Balaobj.posicion,Balaobj.ejeRotacion,Balaobj.rotacion,Balaobj.escala);
             push(pila,Balaobj);
             Objeto Balaobj1= {0};
-            Balaobj1.modelo = LoadModel("balaAzul.glb");
+            Balaobj1.modelo = LoadModel("assets/modelos/balaAzul.glb");
             Balaobj1.posicion = (Vector3){  0.3*1, 3.1f, 0.5f };
             Balaobj1.ejeRotacion = (Vector3){ 0, 1, 0 };
             Balaobj1.rotacion = 0.0f;
@@ -1060,7 +1058,7 @@ void InstanciarBala(PilaBalas *pila) {
             push(pila,Balaobj1);
         } else {
             Objeto Balaobj = {0};
-            Balaobj.modelo = LoadModel("balaAzul.glb");
+            Balaobj.modelo = LoadModel("assets/modelos/balaAzul.glb");
             Balaobj.posicion = (Vector3){ 0.3*0, 3.1f, 0.5f };
             Balaobj.ejeRotacion = (Vector3){ 0, 1, 0 };
             Balaobj.rotacion = 0.0f;
@@ -1075,7 +1073,7 @@ void InstanciarBala(PilaBalas *pila) {
             );
             push(pila,Balaobj);
             Objeto Balaobj1 = {0};
-            Balaobj1.modelo = LoadModel("balaRoja.glb");
+            Balaobj1.modelo = LoadModel("assets/modelos/balaRoja.glb");
             Balaobj1.posicion = (Vector3){  0.3*1, 3.1f, 0.5f };
             Balaobj1.ejeRotacion = (Vector3){ 0, 1, 0 };
             Balaobj1.rotacion = 0.0f;
@@ -1095,7 +1093,7 @@ void InstanciarBala(PilaBalas *pila) {
         tipoBala = rand() % 2; // 0 para bala roja, 1 para bala azul
         if (tipoBala == 0) {
             Objeto Balaobj= {0};
-            Balaobj.modelo = LoadModel("balaRoja.glb");
+            Balaobj.modelo = LoadModel("assets/modelos/balaRoja.glb");
             Balaobj.posicion = (Vector3){ 0.3*i, 3.1f, 0.5f };
             Balaobj.ejeRotacion = (Vector3){ 0, 1, 0 };
             Balaobj.rotacion = 0.0f;
@@ -1112,7 +1110,7 @@ void InstanciarBala(PilaBalas *pila) {
         } else {
             // Instanciar bala azul
             Objeto Balaobj= {0};
-            Balaobj.modelo = LoadModel("balaAzul.glb");
+            Balaobj.modelo = LoadModel("assets/modelos/balaAzul.glb");
             Balaobj.posicion = (Vector3){  0.3*i, 3.1f, 0.5f };
             Balaobj.ejeRotacion = (Vector3){ 0, 1, 0 };
             Balaobj.rotacion = 0.0f;
@@ -1156,7 +1154,7 @@ void InstanciarCorazones(PilaBalas *pila,int juga)
     for (int i = 0; i < MAX_VIDA; i++)
     {
         Objeto corazonobj = {0};
-        corazonobj.modelo = LoadModel("corazon.glb");;
+        corazonobj.modelo = LoadModel("assets/modelos/corazon.glb");;
 
         corazonobj.posicion = (Vector3){ -1.3+(.25*i), 4.4f, 2.8-(.2*i)};
 
@@ -1166,7 +1164,7 @@ void InstanciarCorazones(PilaBalas *pila,int juga)
 
         corazonobj.activo = false;
         corazonobj.nombre = "corazon";
-        corazonobj.modeloruta = "corazon.glb";
+        corazonobj.modeloruta = "assets/modelos/corazon.glb";
         push(pila, corazonobj);
     }}
     else
@@ -1174,7 +1172,7 @@ void InstanciarCorazones(PilaBalas *pila,int juga)
     for (int i = 0; i < MAX_VIDA; i++)
     {
         Objeto corazonobj = {0};
-        corazonobj.modelo = LoadModel("corazon.glb");;
+        corazonobj.modelo = LoadModel("assets/modelos/corazon.glb");;
         //CorazonContainer1.posicion = (Vector3){ 1.5f, 4.1f, -1.2f };
         corazonobj.posicion = (Vector3){ 1.6-(.25*i), 4.4f, -0.5-(.2*i)};
 
@@ -1220,11 +1218,11 @@ Objeto DetectarColision(Camera3D *camara,ListaObjetos *ListaObj) {
 
 void inicializarObjetos(ListaObjetos** lista) {  
     //Modelos
-    Model escopeta = LoadModel("escopeta.glb");
-    Model mesa = LoadModel("mesa.glb");
-    Model lupa = LoadModel("lupa.glb");
-    Model boton = LoadModel("boton.glb");
-    Model botonbase = LoadModel("botonbase.glb");
+    Model escopeta = LoadModel("assets/modelos/escopeta.glb");
+    Model mesa = LoadModel("assets/modelos/mesa.glb");
+    Model lupa = LoadModel("assets/modelos/lupa.glb");
+    Model boton = LoadModel("assets/modelos/boton.glb");
+    Model botonbase = LoadModel("assets/modelos/botonbase.glb");
 
     Objeto objEscopeta;
     objEscopeta.modelo = escopeta;
@@ -1233,7 +1231,7 @@ void inicializarObjetos(ListaObjetos** lista) {
     objEscopeta.rotacion = -90.0f;
     objEscopeta.activo = true;
     objEscopeta.nombre="escopeta";
-    objEscopeta.modeloruta="escopeta.glb";
+    objEscopeta.modeloruta="assets/modelos/escopeta.glb";
     objEscopeta.escala = (Vector3){ 1, 1, 1 };
     objEscopeta.caja = TransformarBoundingBox(
         GetModelBoundingBox(escopeta),
@@ -1243,7 +1241,7 @@ void inicializarObjetos(ListaObjetos** lista) {
         objEscopeta.escala
     );
     Pieza corredera;
-    corredera.modelo = LoadModel("Corredera.glb");
+    corredera.modelo = LoadModel("assets/modelos/Corredera.glb");
     objEscopeta.pieza=corredera;
     append(objEscopeta,lista);
     
@@ -1290,7 +1288,7 @@ void inicializarObjetos(ListaObjetos** lista) {
     objboton.rotacion = 360.0f;
     objboton.activo = true;
     objboton.nombre="botondisparo";
-    objboton.modeloruta="boton.glb";
+    objboton.modeloruta="assets/modelos/boton.glb";
     objboton.escala = (Vector3){ .4f, .4f, .4f };
     objboton.caja = TransformarBoundingBox(
         GetModelBoundingBox(botonbase),
@@ -1320,13 +1318,13 @@ void inicializarObjetos(ListaObjetos** lista) {
     cara.escala = (Vector3){1.0f, 1.0f, 1.0f};
     append(cara, lista);
     Objeto CorazonContainer;
-    CorazonContainer.modelo=LoadModel("Vida.glb");
+    CorazonContainer.modelo=LoadModel("assets/modelos/Vida.glb");
     CorazonContainer.posicion = (Vector3){ -1.2f, 4.1f, 2.3f };
     CorazonContainer.ejeRotacion = (Vector3){ 0, 1, 0 };
     CorazonContainer.rotacion = 130.0f;
     CorazonContainer.activo = false;
     CorazonContainer.nombre="corazonholder";
-    CorazonContainer.modeloruta="Vida.glb";
+    CorazonContainer.modeloruta="assets/modelos/Vida.glb";
     CorazonContainer.escala = (Vector3){ .5f, .5f, .5f };
     CorazonContainer.caja = TransformarBoundingBox(
         GetModelBoundingBox(CorazonContainer.modelo),
@@ -1338,16 +1336,16 @@ void inicializarObjetos(ListaObjetos** lista) {
     append(CorazonContainer,lista);
 
     Objeto CorazonContainer1;
-    CorazonContainer1.modelo = LoadModel("Vida.glb");
+    CorazonContainer1.modelo = LoadModel("assets/modelos/Vida.glb");
     CorazonContainer1.posicion = (Vector3){ 1.5f, 4.1f, -1.2f };
     CorazonContainer1.ejeRotacion = (Vector3){ 0, 1, 0 };
     CorazonContainer1.rotacion = 70.0f;
     CorazonContainer1.activo = false;
     CorazonContainer1.nombre="corazonholder";
-    CorazonContainer1.modeloruta="Vida.glb";
+    CorazonContainer1.modeloruta="assets/modelos/Vida.glb";
     CorazonContainer1.escala = (Vector3){ .5f, .5f, .5f };
     CorazonContainer1.caja = TransformarBoundingBox(
-        GetModelBoundingBox(LoadModel("Vida.glb")),
+        GetModelBoundingBox(LoadModel("assets/modelos/Vida.glb")),
         CorazonContainer1.posicion,
         CorazonContainer1.ejeRotacion,
         CorazonContainer1.rotacion,
@@ -1449,7 +1447,6 @@ void ActualizarIA(
     PilaBalas *pila,
     PilaBalas *corazones,
     PilaBalas *pccorazones,
-    Sound disparo,
     ListaObjetos *objetos
 )
 {
@@ -1564,9 +1561,8 @@ void ActualizarIA(
 
                 if (bala != NULL)
                 {
-                    bool balaReal =
-                        strcmp(bala->bala.nombre, "bala roja") == 0;
-
+                    bool balaReal =strcmp(bala->bala.nombre, "bala roja") == 0;
+                    PlaySound(shell);
                     if (balaReal)
                     {
                         PlaySound(disparo);
@@ -1598,6 +1594,7 @@ void ActualizarIA(
                     }
                    else
                     {
+                        
                         if (!iaDisparoPropio)
                         {
                             CaraTriste();
@@ -1628,16 +1625,52 @@ void ActualizarIA(
     }
 }
 
+void DibujarResplandorCorazon(Vector3 posicion)
+{
+    float tiempo = (float)GetTime();
+
+    // Pulsación suave de la luz
+    float pulso = 1.0f + 0.12f * sinf(tiempo * 1.0f);
+
+    // Halo exterior
+    DrawSphere(
+        posicion,
+        0.23f * pulso,
+        (Color){255, 0, 0, 15}
+    );
+
+    // Halo intermedio
+    DrawSphere(
+        posicion,
+        0.22f * pulso,
+        (Color){255, 0, 0, 20}
+    );
+
+    // Halo interior
+    DrawSphere(
+        posicion,
+        0.21f * pulso,
+        (Color){255, 20, 20, 25}
+    );
+}
+void MensajeBalas();
 int main(void)
 {
-    float timer = 0.0f;
+    if (escenaprincipal=0){
     InitAudioDevice();
-    Music atmosfera = LoadMusicStream("atmosfera.wav");
+    recarga = LoadSound("assets/sonidos/recarga.wav");
+    shell = LoadSound("assets/sonidos/shell.wav");
+    patito = LoadSound("assets/sonidos/patitouwu.wav");
+    disparo = LoadSound("assets/sonidos/disparo.wav");
+    risa = LoadSound("assets/sonidos/risamalvada.wav");
+    lupa = LoadSound("assets/sonidos/lupa.wav");
+
+    tiempoMensajeInicio=0.0f;
+    float timer = 0.0f;
+    
+    Music atmosfera = LoadMusicStream("assets/sonidos/atmosfera.wav");
     PlayMusicStream(atmosfera);
-    Sound recarga = LoadSound("recarga.wav");
-    Sound shell = LoadSound("shell.wav");
-    Sound patito = LoadSound("patitouwu.wav");
-    Sound disparo = LoadSound("disparo.wav");
+    
     InitWindow(1280, 720, "buckshot roulete");
     SetTargetFPS(60);
     InicializarGrafo();
@@ -1648,7 +1681,6 @@ int main(void)
     ListaObjetos *lista = NULL;
     inicializarObjetos(&lista);
     srand((unsigned int)time(NULL));
-    InicializarEscopetaIA();
     PilaBalas pila;
     InicializarPila(&pila);
     InstanciarBala(&pila);
@@ -1676,9 +1708,10 @@ int main(void)
 
     //cargar shader
     Shader spotlight = LoadShader(
-        "spotlight.vs",
-        "spotlight.fs"
+        "assets/spotlight.vs",
+        "assets/spotlight.fs"
     );
+    InicializarEscopetaIA(spotlight);
 
     int locLightPower = GetShaderLocation(spotlight, "lightPower");
     float lightPower=4.0f;//potencia de la luz, pa luiego modificarlo
@@ -1696,42 +1729,13 @@ int main(void)
     {
         if (CantidadBalas(&pila)==0)
         {
+            tiempoMensajeBalas=4.0;
             LiberarPila(&pila);
             InstanciarBala(&pila);
         }
         UpdateMusicStream(atmosfera);
         float delta = GetFrameTime();
-        if (tiempoMensajeInicio < 4.0f)
-            tiempoMensajeInicio += delta;
-        if (tiempoMensajeInicio < 4.0f)
-        {
-            DrawRectangle(
-                350, 250,
-                580, 150,
-                (Color){0, 0, 0, 220}
-            );
-
-            DrawText(
-                "INICIO DE LA PARTIDA",
-                470, 270,
-                25,
-                WHITE
-            );
-
-            DrawText(
-                TextFormat("Balas rojas: %d", balasRojas),
-                450, 325,
-                25,
-                RED
-            );
-
-            DrawText(
-                TextFormat("Balas azules: %d", balasAzules),
-                650, 325,
-                25,
-                SKYBLUE
-            );
-        }
+        
         Vector2 mouse = GetMouseDelta();
         MouseControl(&camara,delta,mouse);
        
@@ -1839,6 +1843,7 @@ int main(void)
                     }
                     if (seleccionado.activo && seleccionado.nombre != NULL && strcmp(seleccionado.nombre, "lupa") == 0 && !animando && !escopetaEnMano)
                     {
+                        PlaySound(lupa);
                         Bala *bala = ObtenerBala(&pila, 0);
                         if (bala != NULL) bala->revelada = true;
 
@@ -1974,7 +1979,7 @@ int main(void)
         
         }
 
-        DibujarModelos(lista, seleccionado, spotlight, locSeleccion);
+        DibujarModelos(lista, seleccionado, spotlight, locSeleccion,&corazones);
 
         Vector3 rotar = {0.0f, 1.0f, 0.0f};
         if (escopetaEnMano) rotar= (Vector3){0.0f, 1.0f, 0.0f};    
@@ -2008,6 +2013,9 @@ int main(void)
                         PlaySound(disparo);
                         if (jugadorDisparoPropio)
                         {
+                            CaraFeliz();
+                            
+                            PlaySound(risa);
                             Bala *corazon =pop(&corazones);
                             if (corazon != NULL)
                                 {
@@ -2016,6 +2024,7 @@ int main(void)
                                 }
                         }
                         else {
+                            CaraEnojada();
                             Bala *corazon =pop(&pccorazones);
                             if (corazon != NULL)
                             {
@@ -2030,8 +2039,11 @@ int main(void)
                     {
                         if (!jugadorDisparoPropio)
                         {
+                            CaraFeliz();
                             CambiarTurno();
                         }
+                        else CaraTriste();
+
                     }
 
                     UnloadModel(bala->bala.modelo);
@@ -2040,6 +2052,7 @@ int main(void)
                     
                     
                 }
+
                 RevisarVictoria(&corazones, &pccorazones);
                 
                 DisparoEscena = false;
@@ -2049,7 +2062,8 @@ int main(void)
                 timer = 0.0f;
                 
             }
-                
+            Model nuevomodelo = CrearModeloCara();
+            ReasignarModelo(lista, "cara", nuevomodelo);   
         }
 
         ActualizarIA(
@@ -2057,7 +2071,6 @@ int main(void)
             &pila,
             &corazones,
             &pccorazones,
-            disparo,
             lista
         );
         if (turnoActual == pc && estadoIA != IA_ESPERANDO &&estadoIA != IA_DECIDIENDO)
@@ -2087,8 +2100,6 @@ int main(void)
 
                 if (bala != NULL)
                 {
-                    DrawBoundingBox(bala->bala.caja, RED);
-
                     DrawModelEx(
                         bala->bala.modelo,
                         bala->bala.posicion,
@@ -2109,8 +2120,7 @@ int main(void)
 
                 if (corazon != NULL)
                 {
-                    DrawBoundingBox(corazon->bala.caja, RED);
-
+                    DibujarResplandorCorazon(corazon->bala.posicion);
                     DrawModelEx(
                         corazon->bala.modelo,
                         corazon->bala.posicion,
@@ -2148,6 +2158,41 @@ int main(void)
             DrawSphere(lightPos, 0.15f, YELLOW);
             
         EndMode3D();
+
+        if (tiempoMensajeInicio < 4.0f)
+            tiempoMensajeInicio += delta;
+            
+        if (tiempoMensajeInicio < 4.0f)
+        {
+            DrawText(
+                "INICIO DE LA PARTIDA",
+                470, 270,
+                25,
+                WHITE
+            );
+            DrawRectangle(
+                350, 250,
+                580, 150,
+                (Color){0, 0, 0, 220}
+            );
+
+            MensajeBalas();
+        }
+
+        if (tiempoMensajeBalas < 0.0f)
+            tiempoMensajeBalas -= delta;
+
+        if (tiempoMensajeBalas > 0.0f)
+        {
+            DrawRectangle(
+                350, 250,
+                580, 150,
+                (Color){0, 0, 0, 220}
+            );
+
+            MensajeBalas();
+        }
+        
 
         if (turnoActual == jugador)
         {
@@ -2210,7 +2255,7 @@ int main(void)
 
     return 0;
 
-}
+}}
 
 
 void ReasignarModelo(ListaObjetos *lista, const char *nombre, Model nuevoModelo)
@@ -2248,4 +2293,19 @@ Objeto *ObtenerObjeto(ListaObjetos *lista, const char *nombre)
     return NULL;
 }
 
+void MensajeBalas(){
+            DrawText(
+                TextFormat("Balas rojas: %d", balasRojas),
+                450, 325,
+                25,
+                RED
+            );
+
+            DrawText(
+                TextFormat("Balas azules: %d", balasAzules),
+                650, 325,
+                25,
+                SKYBLUE
+            );
+}
 
